@@ -1,0 +1,2767 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>บิลเลียด 3D — พูล 8 ลูก และ สนุกเกอร์</title>
+<style>
+  :root { --bg:rgba(14,18,24,.88); --line:rgba(255,255,255,.14); --gold:#ffd23f; --text:#f2efe6; }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#0c0f14; color:var(--text); font-family:system-ui,-apple-system,"Sarabun","Noto Sans Thai",Tahoma,sans-serif; user-select:none; -webkit-user-select:none; overscroll-behavior:none; }
+  #view { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  button { font:inherit; color:var(--text); background:rgba(255,255,255,.09); border:1px solid var(--line); border-radius:10px; padding:10px 14px; cursor:pointer; touch-action:manipulation; }
+  button:hover { background:rgba(255,255,255,.17); }
+  button.sel { background:var(--gold); color:#1b1400; border-color:var(--gold); font-weight:700; }
+  button.primary { background:#1c8a57; border-color:#2fb676; font-weight:700; font-size:1.15rem; }
+  .screen { position:fixed; inset:0; display:none; align-items:center; justify-content:center; padding:14px; overflow:auto; z-index:10; }
+  .screen.show { display:flex; }
+  .panel { background:var(--bg); border:1px solid var(--line); border-radius:18px; padding:22px; width:min(440px,100%); max-height:100%; overflow:auto; display:flex; flex-direction:column; gap:12px; text-align:center; box-shadow:0 20px 60px rgba(0,0,0,.5); }
+  h1 { font-size:2rem; color:var(--gold); } h2 { font-size:1.3rem; }
+  .label { font-size:.82rem; opacity:.7; text-align:left; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; } .row > button { flex:1 1 auto; }
+  ul { text-align:left; padding-left:20px; line-height:1.6; font-size:.93rem; }
+  table { width:100%; border-collapse:collapse; font-size:.92rem; } td,th { padding:5px; border-bottom:1px solid var(--line); }
+  #hud { display:none; } #hud.show { display:block; }
+  .top { position:fixed; top:max(6px,env(safe-area-inset-top)); left:6px; right:6px; display:flex; gap:6px; align-items:flex-start; justify-content:center; pointer-events:none; }
+  .card { background:var(--bg); border:2px solid transparent; border-radius:12px; padding:5px 10px; flex:0 1 230px; min-width:0; min-height:70px; }
+  .card.active { border-color:var(--gold); }
+  .who { font-size:.8rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .score { font-size:1.35rem; font-weight:800; }
+  .muted { font-size:.75rem; opacity:.65; }
+  .dots { display:flex; flex-wrap:wrap; gap:2px; margin-top:2px; }
+  .dots i { width:15px; height:15px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-style:normal; }
+  .dots b { font-size:7px; background:#fff; color:#000; border-radius:50%; width:9px; height:9px; line-height:9px; text-align:center; }
+  .tools { display:flex; flex-direction:column; gap:4px; pointer-events:auto; }
+  .tools button { padding:5px 9px; font-size:.8rem; background:var(--bg); white-space:nowrap; }
+  .info { position:fixed; top:calc(max(6px,env(safe-area-inset-top)) + 80px); left:60px; right:60px; text-align:center; pointer-events:none; text-shadow:0 1px 4px #000; }
+  #status { font-weight:700; font-size:.95rem; } #ballOn { font-size:.8rem; opacity:.85; }
+  #hint { display:inline-block; margin-top:3px; background:rgba(255,210,63,.95); color:#1b1400; border-radius:20px; padding:2px 12px; font-size:.82rem; text-shadow:none; font-weight:600; }
+  #toast { position:fixed; left:50%; bottom:110px; width:max-content; transform:translateX(-50%); background:var(--bg); border:1px solid var(--gold); border-radius:12px; padding:10px 18px; max-width:86vw; text-align:center; opacity:0; transition:opacity .25s; pointer-events:none; z-index:8; font-weight:600; }
+  #toast.show { opacity:1; }
+  #power { position:fixed; right:8px; bottom:calc(14px + env(safe-area-inset-bottom)); width:44px; height:min(300px,46vh); background:var(--bg); border:1px solid var(--line); border-radius:22px; overflow:hidden; touch-action:none; cursor:ns-resize; }
+  #powerFill { position:absolute; top:0; left:0; width:100%; height:0; background:linear-gradient(#3fbf6a,#f2c200 55%,#e5432e); background-size:44px min(300px,46vh); }
+  #powerKnob { position:absolute; left:4px; width:34px; height:34px; top:0; border-radius:50%; background:#f4f0e4; box-shadow:0 2px 6px #000; }
+  #powerText { position:absolute; bottom:6px; width:100%; text-align:center; font-size:.72rem; font-weight:700; text-shadow:0 1px 3px #000; pointer-events:none; }
+  .powerLabel { position:absolute; bottom:24px; width:100%; text-align:center; font-size:.65rem; opacity:.6; pointer-events:none; }
+  #spinBtn { position:fixed; left:8px; bottom:calc(14px + env(safe-area-inset-bottom)); width:58px; height:58px; border-radius:50%; padding:0; background:radial-gradient(circle at 35% 30%,#fff,#cfc9b8); }
+  .dot { position:absolute; width:11px; height:11px; margin:-5.5px; border-radius:50%; background:#d12a2a; left:50%; top:50%; pointer-events:none; }
+  #spinPanel { display:none; position:fixed; left:8px; bottom:calc(80px + env(safe-area-inset-bottom)); background:var(--bg); border:1px solid var(--line); border-radius:16px; padding:10px; width:196px; z-index:6; text-align:center; }
+  #spinPanel.show { display:block; }
+  #spinPad { position:relative; width:150px; height:150px; margin:4px auto 8px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#fff,#d6d0bf 70%,#aaa492); touch-action:none; cursor:crosshair; }
+  #spinPad::before { content:''; position:absolute; inset:18.75%; border:1px dashed rgba(0,0,0,.25); border-radius:50%; }
+  #spinPanel .row button { padding:6px 4px; font-size:.74rem; flex:1 1 30%; }
+  .fine { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(14px + env(safe-area-inset-bottom)); display:flex; gap:12px; }
+  .fine button { width:62px; height:46px; background:var(--bg); touch-action:none; }
+  #picker { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(68px + env(safe-area-inset-bottom)); display:flex; gap:5px; }
+  #picker button { width:34px; height:34px; border-radius:50%; padding:0; color:#fff; text-shadow:0 1px 2px #000; font-weight:700; }
+  #picker button.sel { outline:3px solid var(--gold); }
+  #controls.locked { opacity:.35; pointer-events:none; }
+  #concedeBtn, #rerackBtn { pointer-events:auto; }
+  #decision { display:none; position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:9; }
+  #decision.show { display:block; }
+  #decision .panel { width:min(380px,92vw); }
+  #menu .panel { margin-left:0; }
+  @media (max-height:500px) and (min-width:600px) {
+    .panel { padding:12px; gap:7px; } h1 { font-size:1.4rem; } button { padding:6px 10px; }
+    .top { flex-direction:column; right:auto; width:140px; align-items:stretch; }
+    .card { flex:none; min-height:54px; }
+    .tools { position:fixed; right:6px; top:6px; }
+    .info { top:6px; left:154px; right:110px; }
+    #spinPad { width:110px; height:110px; } #power { height:min(300px,56vh); }
+  }
+  @media (max-width:520px) { .card { padding:4px 7px; } .dots i { width:13px; height:13px; } .tools button { font-size:.72rem; padding:4px 7px; } .info { left:8px; right:8px; top:calc(max(6px,env(safe-area-inset-top)) + 100px); } #ballOn { font-size:.75rem; } }
+  input { font:inherit; font-size:16px; color:var(--text); background:rgba(0,0,0,.4); border:1px solid var(--line); border-radius:10px; padding:9px 12px; min-width:0; width:100%; user-select:text; -webkit-user-select:text; }
+  button:disabled { opacity:.4; cursor:default; }
+  hr { border:0; border-top:1px solid var(--line); }
+  .panel > * { flex-shrink:0; }
+  #codeIn { text-transform:uppercase; letter-spacing:.2em; }
+  #lobbyCode { font-size:2.3rem; font-weight:800; letter-spacing:.25em; color:var(--gold); user-select:text; -webkit-user-select:text; }
+  #lobbyPlayers > div { display:flex; justify-content:space-between; gap:8px; padding:8px 4px; border-bottom:1px solid var(--line); text-align:left; }
+  #lobbyPlayers b { opacity:.6; white-space:nowrap; } #lobbyPlayers b.ok { opacity:1; color:#4fd98a; }
+  #netBar, #chatPanel { display:none; }
+  .isOnline #netBar { display:flex; position:fixed; left:8px; bottom:calc(80px + env(safe-area-inset-bottom)); flex-direction:column; align-items:flex-start; gap:4px; z-index:4; }
+  #clock { font-size:1.7rem; font-weight:800; min-width:44px; text-shadow:0 1px 4px #000; } #clock.low { color:#ff6a4d; }
+  #ping { font-size:.7rem; color:#4fd98a; text-shadow:0 1px 3px #000; } #ping.bad { color:#ff6a4d; }
+  #chatBtn { padding:6px 10px; font-size:.8rem; background:var(--bg); } #chatBtn.unread { border-color:var(--gold); color:var(--gold); }
+  .isOnline #chatPanel.show { display:flex; flex-direction:column; gap:6px; position:fixed; left:76px; bottom:calc(70px + env(safe-area-inset-bottom)); width:min(270px,calc(100vw - 136px)); background:var(--bg); border:1px solid var(--line); border-radius:14px; padding:8px; z-index:7; }
+  #chatLog { height:min(130px,22vh); overflow:auto; font-size:.85rem; text-align:left; overflow-wrap:anywhere; user-select:text; }
+  #emojiRow button { flex:1; padding:4px 0; }
+  .isOnline #spinPanel { z-index:7; }
+  #status.mine { color:var(--gold); font-size:1.15rem; }
+  #netOverlay { display:none; position:fixed; inset:0; align-items:center; justify-content:center; background:rgba(0,0,0,.45); z-index:12; }
+  #netOverlay.show { display:flex; }
+  #loadErr { position:fixed; inset:0; display:none; align-items:center; justify-content:center; text-align:center; padding:30px; z-index:20; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud">
+  <div class="top">
+    <div class="card" id="card0"></div>
+    <div class="card" id="card1"></div>
+    <div class="tools">
+      <button id="pauseBtn">⏸</button>
+      <button id="camBtn">🎥</button>
+      <button id="concedeBtn" data-t="concede"></button>
+      <button id="rerackBtn" data-t="rerack"></button>
+    </div>
+  </div>
+  <div class="info"><div id="status"></div><div id="ballOn"></div><div id="hint"></div></div>
+  <div id="netBar"><span id="clock"></span><span id="ping"></span><button id="chatBtn" data-t="chat"></button></div>
+  <div id="chatPanel">
+    <div id="chatLog"></div>
+    <div id="emojiRow" class="row"></div>
+    <div class="row"><input id="chatIn" maxlength="80" style="flex:1" autocomplete="off"><button id="chatSend" data-t="send" style="flex:0 0 auto"></button></div>
+  </div>
+  <div id="controls">
+    <div id="power"><div id="powerFill"></div><div id="powerKnob"></div><div class="powerLabel" data-t="power"></div><div id="powerText"></div></div>
+    <button id="spinBtn" aria-label="spin"><span class="dot" id="tipMini"></span></button>
+    <div class="fine"><button id="fineL">◀</button><button id="fineR">▶</button></div>
+    <div id="picker"></div>
+    <div id="spinPanel">
+      <div class="row"><span style="flex:1" data-t="spin"></span><button id="spinClose" style="flex:0">✕</button></div>
+      <div id="spinPad"><span class="dot" id="tipDot"></span></div>
+      <div class="row">
+        <button data-tip="0,0" data-t="center"></button><button data-tip="0,0.45" data-t="follow"></button><button data-tip="0,-0.45" data-t="draw"></button>
+        <button data-tip="-0.45,0" data-t="left"></button><button data-tip="0.45,0" data-t="right"></button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="decision"><div class="panel"><h2 id="dTitle"></h2><div id="dSub"></div><div id="dButtons" class="row" style="flex-direction:column"></div></div></div>
+
+<div class="screen" id="menu"><div class="panel">
+  <h1 data-t="title"></h1><div data-t="sub"></div>
+  <div class="label" data-t="mode"></div>
+  <div class="row"><button data-setup="mode" data-v="pool" data-t="pool"></button><button data-setup="mode" data-v="snooker" data-t="snooker"></button></div>
+  <div class="label" data-t="opp"></div>
+  <div class="row">
+    <button data-setup="opp" data-v="two" data-t="two"></button><button data-setup="opp" data-v="easy" data-t="easy"></button>
+    <button data-setup="opp" data-v="medium" data-t="medium"></button><button data-setup="opp" data-v="hard" data-t="hard"></button>
+    <button data-setup="opp" data-v="practice" data-t="practice"></button>
+    <button data-setup="opp" data-v="online" data-t="online"></button>
+  </div>
+  <button class="primary" id="startBtn" data-t="play"></button>
+  <div class="row"><button data-go="settings" data-t="settings"></button><button data-go="howto" data-t="howto"></button></div>
+</div></div>
+
+<div class="screen" id="online"><div class="panel">
+  <h2 data-t="online"></h2>
+  <div class="label" data-t="yourName"></div><input id="nameIn" maxlength="16" autocomplete="nickname">
+  <div class="label" data-t="mode"></div>
+  <div class="row"><button data-setup="mode" data-v="pool" data-t="pool"></button><button data-setup="mode" data-v="snooker" data-t="snooker"></button></div>
+  <button class="primary" id="createBtn" data-t="createRoom"></button>
+  <hr>
+  <div class="label" data-t="roomCode"></div>
+  <div class="row"><input id="codeIn" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false" style="flex:1"><button id="joinBtn" data-t="joinRoom" style="flex:0 0 auto"></button></div>
+  <div id="netMsg" role="status"></div>
+  <button id="onlineBack" data-t="back"></button>
+</div></div>
+
+<div class="screen" id="lobby"><div class="panel">
+  <h2 data-t="waitRoom"></h2><div id="lobbyMode"></div>
+  <div id="lobbyCode"></div>
+  <div class="row"><button id="copyCodeBtn" data-t="copyCode"></button><button id="copyLinkBtn" data-t="copyLink"></button></div>
+  <div id="lobbyPlayers"></div>
+  <button class="primary" id="matchBtn" data-t="startMatch"></button>
+  <button class="primary" id="readyBtn"></button>
+  <div id="lobbyNote"></div>
+  <button id="leaveBtn" data-t="leaveRoom"></button>
+</div></div>
+
+<div id="netOverlay"><div class="panel"><div id="netText"></div><button id="netLeave" data-t="leaveRoom"></button></div></div>
+
+<div class="screen" id="settings"><div class="panel">
+  <h2 data-t="settings"></h2>
+  <div class="label" data-t="lang"></div><div class="row"><button data-set="lang" data-v="th">ไทย</button><button data-set="lang" data-v="en">English</button></div>
+  <div class="label" data-t="sound"></div><div class="row"><button data-set="sound" data-v="true" data-t="on"></button><button data-set="sound" data-v="false" data-t="off"></button></div>
+  <div class="label" data-t="guide"></div><div class="row"><button data-set="guide" data-v="off" data-t="off"></button><button data-set="guide" data-v="short" data-t="short"></button><button data-set="guide" data-v="medium" data-t="gmed"></button><button data-set="guide" data-v="long" data-t="long"></button></div>
+  <div class="label" data-t="quality"></div><div class="row"><button data-set="quality" data-v="low" data-t="low"></button><button data-set="quality" data-v="high" data-t="high"></button></div>
+  <button data-go="back" data-t="back"></button>
+</div></div>
+
+<div class="screen" id="howto"><div class="panel"><h2 data-t="howto"></h2><ul id="helpList"></ul><button data-go="back" data-t="back"></button></div></div>
+
+<div class="screen" id="pause"><div class="panel">
+  <h2 data-t="pause"></h2>
+  <button class="primary" id="resumeBtn" data-t="resume"></button>
+  <button id="restartBtn" data-t="restart"></button>
+  <button data-go="settings" data-t="settings"></button>
+  <button data-go="howto" data-t="howto"></button>
+  <button id="pConcede" data-t="concede"></button>
+  <button id="menuBtn" data-t="menu"></button>
+</div></div>
+
+<div class="screen" id="over"><div class="panel">
+  <h1 id="oTitle"></h1><div id="oReason"></div><table id="oStats"></table>
+  <button class="primary" id="againBtn" data-t="playAgain"></button><button id="overMenuBtn" data-t="menu"></button>
+</div></div>
+
+<div id="loadErr">โหลด Three.js ไม่ได้ ตรวจอินเทอร์เน็ตแล้วเปิดใหม่<br>Could not load Three.js. Check your connection and reload.</div>
+<script>setTimeout(function () { if (!window.__billiards) document.getElementById('loadErr').style.display = 'flex'; }, 12000);</script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+// ===================== CONFIG (ค่าปรับแต่งทั้งหมด) =====================
+const CONFIG = {
+  physics: {
+    hz: 480,                 // fixed timestep (ครั้ง/วินาที)
+    g: 9.81,
+    muSlide: 0.2,            // แรงเสียดทานช่วงไถล
+    muRoll: 0.012,           // แรงเสียดทานช่วงกลิ้ง
+    muSpin: 0.022,           // การหน่วงไซด์สปิน
+    eBall: 0.95,             // การเด้ง ลูก-ลูก
+    eCushion: 0.8,           // การเด้ง ลูก-ชิ่ง
+    muBall: 0.04,            // แรงเสียดทานผิวลูก-ลูก
+    muCushion: 0.14,         // แรงเสียดทานลูก-ชิ่ง (ผลของไซด์)
+    cushionSpinKeep: 0.6,    // สัดส่วนสปินหน้า/หลังที่เหลือหลังชนชิ่ง
+    stopSpeed: 0.006,        // ช้ากว่านี้ถือว่าหยุด (ม./วิ)
+    stopSpin: 0.15,          // เรเดียน/วิ
+    softImpact: 0.02,        // ชนเบากว่านี้ไม่เด้ง (กันลูกสั่น)
+    softSeparate: 0.002,     // ความเร็วแยกตัวหลังชนเบา (ม./วิ)
+    maxEventsPerStep: 300,
+    maxShotSeconds: 40,
+  },
+  shot: { minSpeed: 0.12, maxSpeed: { pool: 8.0, snooker: 7.5 }, powerCurve: 1.6, maxTip: 0.5, sideSpinScale: 1.0 },
+  tables: {
+    pool: {
+      length: 2.54, width: 1.27, ballRadius: 0.028575,
+      corner: { cut: 0.0827, angle: 38, facing: 0.08, offset: 0.025, capture: 0.068 },
+      side:   { half: 0.065, angle: 76, facing: 0.06, offset: 0.055, capture: 0.055 },
+      cloth: '#12784a', cushion: '#0f6a40', rail: 0.12,
+    },
+    snooker: {
+      length: 3.569, width: 1.778, ballRadius: 0.02625,
+      corner: { cut: 0.088, arcRadius: 0.08, arcAngle: 55, offset: 0.02, capture: 0.052 },
+      side:   { half: 0.097, arcRadius: 0.045, arcAngle: 80, offset: 0.045, capture: 0.056 },
+      cloth: '#0d6b3a', cushion: '#0b5a31', rail: 0.14,
+      baulk: 0.737, dRadius: 0.292, blackFromTop: 0.324,
+    },
+  },
+  poolColors: ['#f5f1e6','#f2c200','#1646b8','#cf1f1f','#5b2a86','#ef6c00','#107a3a','#7a1420','#111111'],
+  snookerColors: { cue:'#f5f1e6', red:'#b3121b', yellow:'#f1c40f', green:'#0b6e35', brown:'#7a4a1d', blue:'#1757c2', pink:'#f08aa8', black:'#151515' },
+  bot: {
+    easy:   { angleErr: 1.7,  powerErr: 0.18, simulate: 0,  position: false, delay: 900 },
+    medium: { angleErr: 0.55, powerErr: 0.08, simulate: 14, position: false, delay: 900 },
+    hard:   { angleErr: 0.1,  powerErr: 0.02, simulate: 40, position: true,  delay: 800 },
+    maxCutDeg: 76, aimShowMs: 1100,
+  },
+  guide: { off: 0, short: 0.25, medium: 0.6, long: 1.6 },
+  quality: { low: { pixelRatio: 1, shadows: false, seg: 20 }, high: { pixelRatio: 2, shadows: true, seg: 36 } },
+  net: {
+    server: null,            // null = PeerServer Cloud ค่าเริ่มต้นของ PeerJS
+    iceServers: [            // STUN/TURN เปลี่ยนได้ที่นี่
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+    ],
+    idPrefix: 'bld3d-th-v1-', codeChars: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', codeLength: 6,
+    turnSeconds: 45, latencyGrace: 1.5, connectTimeout: 15, reconnectWindow: 60,
+    pingEvery: 2, lostAfter: 8, aimHz: 14, sampleEvery: 12, chatMax: 80, nameMax: 16,
+    emojis: ['👍', '👏', '😂', '😮', '😢', '🔥'],
+  },
+  defaults: { lang: 'th', sound: true, guide: 'medium', quality: 'high' },
+};
+
+// ===================== PHYSICS =====================
+// ระนาบโต๊ะ: x = ตามยาว (หัวโต๊ะ/เบาลก์ อยู่ -x), y = ตามกว้าง, หน่วยเมตร
+const Physics = (() => {
+  const P = CONFIG.physics;
+  const DT = 1 / P.hz;
+
+  function buildTable(mode) {
+    const T = CONFIG.tables[mode];
+    const a = T.length / 2, b = T.width / 2, R = T.ballRadius;
+    const segs = [], points = [], pockets = [], cushions = [];
+    const c = T.corner, s = T.side;
+    // ปากหลุม: polyline ในกรอบ (u = ทิศตามชิ่งเข้าหาหลุม, n = ทิศออกนอกโต๊ะ)
+    function jaw(start, u, n, spec) {
+      const pts = [{ x: start.x, y: start.y }], normals = [];
+      const at = (du, dn) => ({ x: start.x + u.x * du + n.x * dn, y: start.y + u.y * du + n.y * dn });
+      const normal = (phi) => ({ x: u.x * Math.sin(phi) - n.x * Math.cos(phi), y: u.y * Math.sin(phi) - n.y * Math.cos(phi) });
+      if (spec.arcRadius) {
+        const steps = 8, th = spec.arcAngle * Math.PI / 180, r = spec.arcRadius;
+        for (let i = 1; i <= steps; i++) {
+          const phi = th * i / steps;
+          pts.push(at(r * Math.sin(phi), r * (1 - Math.cos(phi))));
+          normals.push(normal(th * (i - 0.5) / steps));
+        }
+      } else {
+        const phi = spec.angle * Math.PI / 180;
+        pts.push(at(spec.facing * Math.cos(phi), spec.facing * Math.sin(phi)));
+        normals.push(normal(phi));
+      }
+      return { pts, normals };
+    }
+    function addCushion(p0, p1, inward, spec0, spec1) {
+      const len = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+      const d = { x: (p1.x - p0.x) / len, y: (p1.y - p0.y) / len };
+      const out = { x: -inward.x, y: -inward.y };
+      const j0 = jaw(p0, { x: -d.x, y: -d.y }, out, spec0);
+      const j1 = jaw(p1, d, out, spec1);
+      segs.push({ ax: p0.x, ay: p0.y, bx: p1.x, by: p1.y, nx: inward.x, ny: inward.y });
+      for (const j of [j0, j1]) {
+        j.normals.forEach((nm, i) => segs.push({ ax: j.pts[i].x, ay: j.pts[i].y, bx: j.pts[i + 1].x, by: j.pts[i + 1].y, nx: nm.x, ny: nm.y }));
+        j.pts.forEach(p => points.push(p));
+      }
+      cushions.push({ nose: [...j0.pts.slice().reverse(), ...j1.pts], out });
+    }
+    for (const sy of [1, -1]) {
+      addCushion({ x: -a + c.cut, y: sy * b }, { x: -s.half, y: sy * b }, { x: 0, y: -sy }, c, s);
+      addCushion({ x: s.half, y: sy * b }, { x: a - c.cut, y: sy * b }, { x: 0, y: -sy }, s, c);
+    }
+    for (const sx of [1, -1]) addCushion({ x: sx * a, y: -b + c.cut }, { x: sx * a, y: b - c.cut }, { x: -sx, y: 0 }, c, c);
+    for (const sx of [-1, 1]) for (const sy of [-1, 1])
+      pockets.push({ x: sx * (a + c.offset), y: sy * (b + c.offset), r: c.capture, corner: true,
+        aim: { x: sx * (a - 0.012), y: sy * (b - 0.012) }, axis: { x: sx * Math.SQRT1_2, y: sy * Math.SQRT1_2 } });
+    for (const sy of [-1, 1])
+      pockets.push({ x: 0, y: sy * (b + s.offset), r: s.capture, corner: false,
+        aim: { x: 0, y: sy * (b + 0.008) }, axis: { x: 0, y: sy } });
+    return { mode, a, b, R, segs, points, pockets, cushions, spec: T };
+  }
+
+  const makeBall = (id, x, y, extra) => Object.assign({ id, x, y, vx: 0, vy: 0, wx: 0, wy: 0, wz: 0, on: true }, extra || {});
+
+  function strike(table, ball, angle, speed, tipX, tipY) {
+    const R = table.R, dx = Math.cos(angle), dy = Math.sin(angle);
+    ball.vx = dx * speed; ball.vy = dy * speed;
+    const top = 2.5 * speed * tipY / R;                 // tipY บวก = สกรูหน้า
+    ball.wx = -dy * top; ball.wy = dx * top;
+    ball.wz = 2.5 * speed * tipX / R * CONFIG.shot.sideSpinScale; // tipX บวก = ไซด์ขวา
+  }
+
+  const powerToSpeed = (mode, p) => CONFIG.shot.minSpeed + (CONFIG.shot.maxSpeed[mode] - CONFIG.shot.minSpeed) * Math.pow(p, CONFIG.shot.powerCurve);
+
+  function friction(b, R, dt) {
+    const ux = b.vx - b.wy * R, uy = b.vy + b.wx * R;
+    const u = Math.hypot(ux, uy);
+    if (u > 3.5 * P.muSlide * P.g * dt) {               // ไถล
+      const ax = -P.muSlide * P.g * ux / u, ay = -P.muSlide * P.g * uy / u;
+      b.vx += ax * dt; b.vy += ay * dt;
+      b.wx += 2.5 / R * ay * dt; b.wy -= 2.5 / R * ax * dt;
+    } else {                                            // กลิ้ง
+      b.vx -= 2 / 7 * ux; b.vy -= 2 / 7 * uy;
+      const v = Math.hypot(b.vx, b.vy);
+      const nv = Math.max(0, v - P.muRoll * P.g * dt);
+      if (nv < P.stopSpeed) { b.vx = b.vy = 0; } else { b.vx *= nv / v; b.vy *= nv / v; }
+      b.wy = b.vx / R; b.wx = -b.vy / R;
+    }
+    if (b.wz !== 0) {
+      const dw = 2.5 * P.muSpin * P.g / R * dt;
+      b.wz = Math.abs(b.wz) <= Math.max(dw, P.stopSpin) ? 0 : b.wz - Math.sign(b.wz) * dw;
+    }
+  }
+
+  const isMoving = (balls) => balls.some(b => b.on && (b.vx || b.vy || b.wz || b.wx || b.wy));
+
+  function collideBalls(p, q, R, ev) {
+    let nx = q.x - p.x, ny = q.y - p.y;
+    const d = Math.hypot(nx, ny) || 1e-9; nx /= d; ny /= d;
+    const rel = (p.vx - q.vx) * nx + (p.vy - q.vy) * ny;
+    if (rel <= 0) return;
+    // ชนเบามาก: ให้แยกกันช้าๆ แทนการเด้ง ไม่ให้กลุ่มลูกที่แตะกันชนซ้ำไม่รู้จบ
+    const J = rel < P.softImpact ? (rel + P.softSeparate) / 2 : (1 + P.eBall) / 2 * rel;
+    const tx = -ny, ty = nx;
+    const ut = (p.vx - q.vx) * tx + (p.vy - q.vy) * ty + R * (p.wz + q.wz);
+    let Jt = ut / 7; const lim = P.muBall * J; Jt = Math.max(-lim, Math.min(lim, Jt));
+    p.vx -= J * nx + Jt * tx; p.vy -= J * ny + Jt * ty;
+    q.vx += J * nx + Jt * tx; q.vy += J * ny + Jt * ty;
+    p.wz -= 2.5 * Jt / R; q.wz -= 2.5 * Jt / R;
+    ev.push({ type: 'ball', a: p.id, b: q.id, speed: rel });
+  }
+
+  function collideWall(b, nx, ny, R, ev) {
+    const vn = b.vx * nx + b.vy * ny;
+    if (vn >= 0) return;
+    const e = -vn < P.softImpact ? 0 : P.eCushion;
+    const tx = -ny, ty = nx;                             // t = z × n
+    const ut = b.vx * tx + b.vy * ty - R * b.wz;
+    const lim = P.muCushion * (1 + e) * -vn;
+    const J = Math.max(-lim, Math.min(lim, -ut / 3.5));
+    b.vx += -(1 + e) * vn * nx + J * tx;
+    b.vy += -(1 + e) * vn * ny + J * ty;
+    b.wz -= 2.5 * J / R;
+    if (e > 0) { b.wx *= P.cushionSpinKeep; b.wy *= P.cushionSpinKeep; }
+    ev.push({ type: 'cushion', a: b.id, speed: -vn });
+  }
+
+  // เวลาที่จุดเคลื่อนที่ (px,py,vx,vy) เข้าใกล้จุดกำเนิดถึงระยะ r
+  function toiCircle(px, py, vx, vy, r) {
+    const bq = px * vx + py * vy;
+    if (bq >= 0) return Infinity;
+    const cq = px * px + py * py - r * r;
+    if (cq <= 0) return 0;
+    const aq = vx * vx + vy * vy, disc = bq * bq - aq * cq;
+    if (disc < 0) return Infinity;
+    return (-bq - Math.sqrt(disc)) / aq;
+  }
+
+  // หนึ่งช่วงเวลา: ตรวจชนแบบต่อเนื่อง (หาการชนที่เกิดก่อนเสมอ)
+  function step(table, balls, events, dt = DT) {
+    const R = table.R, live = balls.filter(b => b.on);
+    for (const b of live) if (b.vx || b.vy || b.wx || b.wy || b.wz) friction(b, R, dt);
+    let remaining = dt, count = 0;
+    while (remaining > 1e-12 && count++ < P.maxEventsPerStep) {
+      let best = remaining, kind = 0, A = null, B = null;
+      for (let i = 0; i < live.length; i++) {
+        const p = live[i], pm = p.vx || p.vy;
+        for (let j = i + 1; j < live.length; j++) {
+          const q = live[j];
+          if (!pm && !q.vx && !q.vy) continue;
+          const rx = q.x - p.x, ry = q.y - p.y, vx = q.vx - p.vx, vy = q.vy - p.vy;
+          const reach = 2 * R + (Math.abs(vx) + Math.abs(vy)) * best;
+          if (Math.abs(rx) > reach || Math.abs(ry) > reach) continue;
+          const t = toiCircle(rx, ry, vx, vy, 2 * R);
+          if (t < best) { best = t; kind = 1; A = p; B = q; }
+        }
+        if (!pm) continue;
+        if (Math.abs(p.x) < table.a - R - 0.08 && Math.abs(p.y) < table.b - R - 0.08) continue;
+        for (const s of table.segs) {
+          const vn = p.vx * s.nx + p.vy * s.ny;
+          if (vn >= 0) continue;
+          const dist = (p.x - s.ax) * s.nx + (p.y - s.ay) * s.ny;
+          if (dist < 0) continue;
+          const t = dist <= R ? 0 : (R - dist) / vn;
+          if (t >= best) continue;
+          const ex = s.bx - s.ax, ey = s.by - s.ay;
+          const k = ((p.x + p.vx * t - s.ax) * ex + (p.y + p.vy * t - s.ay) * ey) / (ex * ex + ey * ey);
+          if (k < 0 || k > 1) continue;
+          best = t; kind = 2; A = p; B = s;
+        }
+        for (const v of table.points) {
+          const t = toiCircle(p.x - v.x, p.y - v.y, p.vx, p.vy, R);
+          if (t < best) { best = t; kind = 3; A = p; B = v; }
+        }
+      }
+      if (best > 0) for (const b of live) { b.x += b.vx * best; b.y += b.vy * best; }
+      remaining -= best;
+      if (!kind) break;
+      if (kind === 1) collideBalls(A, B, R, events);
+      else if (kind === 2) collideWall(A, B.nx, B.ny, R, events);
+      else {
+        const d = Math.hypot(A.x - B.x, A.y - B.y) || 1e-9;
+        collideWall(A, (A.x - B.x) / d, (A.y - B.y) / d, R, events);
+      }
+    }
+    // แก้การซ้อนเล็กน้อยจากความคลาดเคลื่อนเลขทศนิยม
+    for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
+      const p = live[i], q = live[j];
+      const dx = q.x - p.x, dy = q.y - p.y, d2 = dx * dx + dy * dy;
+      if (d2 < 4 * R * R - 1e-10) {
+        const d = Math.sqrt(d2) || 1e-9, push = (2 * R - d) / 2;
+        p.x -= dx / d * push; p.y -= dy / d * push; q.x += dx / d * push; q.y += dy / d * push;
+      }
+    }
+    for (const b of live) {
+      for (let i = 0; i < table.pockets.length; i++) {
+        const k = table.pockets[i];
+        if ((b.x - k.x) ** 2 + (b.y - k.y) ** 2 < k.r * k.r) { drop(b, i, events); break; }
+      }
+      if (b.on && (Math.abs(b.x) > table.a + 0.12 || Math.abs(b.y) > table.b + 0.12)) {
+        b.on = false; b.vx = b.vy = b.wx = b.wy = b.wz = 0;
+        events.push({ type: 'off', a: b.id });
+      }
+    }
+  }
+  function drop(b, pocket, events) {
+    events.push({ type: 'pocket', a: b.id, pocket, speed: Math.hypot(b.vx, b.vy) });
+    b.on = false; b.vx = b.vy = b.wx = b.wy = b.wz = 0;
+  }
+
+  function settle(balls) { for (const b of balls) b.vx = b.vy = b.wx = b.wy = b.wz = 0; }
+
+  // จำลองจนหยุด (ใช้กับบอทและการทดสอบ)
+  function simulate(table, balls, maxSeconds = P.maxShotSeconds, dt = DT) {
+    const events = [];
+    const n = Math.ceil(maxSeconds / dt);
+    let i = 0;
+    for (; i < n; i++) {
+      step(table, balls, events, dt);
+      if ((i & 15) === 0 && !isMoving(balls)) break;
+    }
+    const timedOut = isMoving(balls);
+    settle(balls);
+    return { events, seconds: i * dt, timedOut };
+  }
+
+  return { DT, buildTable, makeBall, strike, step, simulate, isMoving, settle, powerToSpeed };
+})();
+
+// ===================== RULES (พูล 8 ลูก / สนุกเกอร์) =====================
+const COLOR_NAMES = [null, 'red', 'yellow', 'green', 'brown', 'blue', 'pink', 'black'];
+
+const Layout = (() => {
+  const free = (table, balls, x, y, ignore) => {
+    const R = table.R;
+    if (Math.abs(x) > table.a - R || Math.abs(y) > table.b - R) return false;
+    for (const k of table.pockets) if (Math.hypot(x - k.x, y - k.y) < k.r + 0.004) return false;
+    return balls.every(o => !o.on || o === ignore || Math.hypot(o.x - x, o.y - y) >= 2 * R + 0.0002);
+  };
+  // หาจุดว่างจากจุดเดิมไปทางชิ่งบน (+x) ถ้าไม่มีจึงย้อนลง
+  function alongLine(table, balls, x, y, ignore) {
+    for (const dir of [1, -1])
+      for (let d = 0; d < table.a * 2; d += 0.001)
+        if (free(table, balls, x + dir * d, y, ignore)) return { x: x + dir * d, y };
+    for (let r = 0.01; r < 1; r += 0.01)
+      for (let t = 0; t < 6.28; t += 0.2)
+        if (free(table, balls, x + r * Math.cos(t), y + r * Math.sin(t), ignore)) return { x: x + r * Math.cos(t), y: y + r * Math.sin(t) };
+    return { x, y };
+  }
+  function place(ball, p) { ball.x = p.x; ball.y = p.y; ball.on = true; ball.vx = ball.vy = ball.wx = ball.wy = ball.wz = 0; }
+
+  function snookerSpots(table) {
+    const S = table.spec, bx = -table.a + S.baulk;
+    return { 2: { x: bx, y: -S.dRadius }, 3: { x: bx, y: S.dRadius }, 4: { x: bx, y: 0 }, 5: { x: 0, y: 0 },
+             6: { x: table.a / 2, y: 0 }, 7: { x: table.a - S.blackFromTop, y: 0 } };
+  }
+  const inD = (table, x, y) => {
+    const bx = -table.a + table.spec.baulk;
+    return x <= bx + 1e-9 && Math.hypot(x - bx, y) <= table.spec.dRadius + 1e-9;
+  };
+  function legalPlacement(table, balls, zone, x, y, cue) {
+    if (zone === 'D' && !inD(table, x, y)) return false;
+    if (zone === 'kitchen' && x > -table.a / 2) return false;
+    return free(table, balls, x, y, cue);
+  }
+  function placeCue(table, balls, zone) {
+    const cue = balls[0];
+    cue.on = false;
+    let cands;
+    if (zone === 'D') { const bx = -table.a + table.spec.baulk; cands = [[bx - 0.02, -0.12], [bx - 0.02, 0.12], [bx - 0.1, 0]]; }
+    else cands = [[-table.a / 2 - 0.02, 0], [-table.a / 2 - 0.02, 0.15], [-table.a / 2 - 0.02, -0.15]];
+    for (let i = 0; i < 400; i++) cands.push([-table.a + (i % 20) / 20 * table.a, -table.b + Math.floor(i / 20) / 20 * 2 * table.b]);
+    for (const [x, y] of cands) if (legalPlacement(table, balls, zone, x, y, cue)) return place(cue, { x, y });
+    place(cue, alongLine(table, balls, -table.a / 2, 0, cue));
+  }
+
+  function rackPool(table, rand = Math.random) {
+    const R = table.R, gap = 0.0001, D = 2 * R + gap;
+    const solids = [1, 2, 3, 4, 5, 6, 7], stripes = [9, 10, 11, 12, 13, 14, 15];
+    const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    shuffle(solids); shuffle(stripes);
+    const slot = new Array(15);
+    slot[4] = 8;                       // กลางแถวที่ 3
+    const c = rand() < 0.5 ? [10, 14] : [14, 10];
+    slot[c[0]] = solids.pop(); slot[c[1]] = stripes.pop();
+    const rest = shuffle([...solids, ...stripes]);
+    for (let i = 0; i < 15; i++) if (slot[i] === undefined) slot[i] = rest.pop();
+    const balls = [Physics.makeBall(0, -table.a / 2 - 0.02, 0, { num: 0, kind: 'cue' })];
+    let k = 0;
+    for (let row = 0; row < 5; row++) for (let i = 0; i <= row; i++) {
+      const n = slot[k++];
+      balls.push(Physics.makeBall(n, table.a / 2 + row * D * Math.sqrt(3) / 2, (i - row / 2) * D,
+        { num: n, kind: n === 8 ? 'eight' : n < 8 ? 'solid' : 'stripe' }));
+    }
+    balls.sort((p, q) => p.id - q.id);
+    return balls;
+  }
+
+  function rackSnooker(table) {
+    const R = table.R, D = 2 * R + 0.0001, spots = snookerSpots(table);
+    const bx = -table.a + table.spec.baulk;
+    const balls = [Physics.makeBall(0, bx - 0.05, -0.12, { kind: 'cue', value: 0 })];
+    let id = 1;
+    const apex = spots[6].x + D + 0.001;
+    for (let row = 0; row < 5; row++) for (let i = 0; i <= row; i++)
+      balls.push(Physics.makeBall(id++, apex + row * D * Math.sqrt(3) / 2, (i - row / 2) * D, { kind: 'red', value: 1 }));
+    for (let v = 2; v <= 7; v++) balls.push(Physics.makeBall(id++, spots[v].x, spots[v].y, { kind: COLOR_NAMES[v], value: v }));
+    return balls;
+  }
+  function respotColor(table, balls, ball) {
+    const spots = snookerSpots(table);
+    ball.on = false;
+    const order = [ball.value, 7, 6, 5, 4, 3, 2];
+    for (const v of order) if (free(table, balls, spots[v].x, spots[v].y, ball)) return place(ball, spots[v]);
+    place(ball, alongLine(table, balls, spots[ball.value].x, spots[ball.value].y, ball));
+  }
+  return { free, alongLine, place, placeCue, legalPlacement, inD, rackPool, rackSnooker, respotColor, snookerSpots };
+})();
+
+function analyzeShot(events) {
+  const r = { first: null, pocketed: [], off: [], cushionAfter: false, railed: new Set() };
+  for (const e of events) {
+    if (e.type === 'ball' && r.first === null) {
+      if (e.a === 0) r.first = e.b; else if (e.b === 0) r.first = e.a;
+    } else if (e.type === 'cushion') {
+      if (e.a !== 0) r.railed.add(e.a);
+      if (r.first !== null) r.cushionAfter = true;
+    } else if (e.type === 'pocket') r.pocketed.push({ id: e.a, pocket: e.pocket });
+    else if (e.type === 'off') r.off.push(e.a);
+  }
+  r.cuePocketed = r.pocketed.some(p => p.id === 0);
+  r.cueGone = r.cuePocketed || r.off.includes(0);
+  return r;
+}
+
+class PoolGame {
+  constructor(table, rand = Math.random) {
+    this.mode = 'pool'; this.table = table; this.rand = rand;
+    this.turn = 0; this.winner = null; this.stats = [0, 1].map(() => ({ shots: 0, pots: 0, fouls: 0, best: 0, run: 0 }));
+    this.rerack(0);
+  }
+  rerack(breaker) {
+    this.balls = Layout.rackPool(this.table, this.rand);
+    this.turn = breaker; this.breaking = true; this.groups = [null, null];
+    this.ballInHand = 'kitchen'; this.called = null; this.decision = null;
+  }
+  group(p) { return this.groups[p]; }
+  remaining(kind) { return this.balls.filter(b => b.on && b.kind === kind); }
+  onEight(p = this.turn) { return !this.breaking && this.groups[p] !== null && this.remaining(this.groups[p]).length === 0; }
+  needsCall() { return this.onEight(); }
+  needsNomination() { return false; }
+  legalTargets() {
+    if (this.breaking) return this.balls.filter(b => b.on && b.id !== 0);
+    const g = this.groups[this.turn];
+    if (g === null) return this.balls.filter(b => b.on && (b.kind === 'solid' || b.kind === 'stripe'));
+    const own = this.remaining(g);
+    return own.length ? own : this.balls.filter(b => b.on && b.id === 8);
+  }
+  canShoot() { return this.winner === null && !this.decision && (!this.needsCall() || this.called !== null); }
+
+  resolve(events) {
+    const me = this.turn, you = 1 - me, a = analyzeShot(events), st = this.stats[me];
+    // ประเมินลูกเป้าจากสภาพโต๊ะ "ก่อนแทง" (คืนลูกที่เพิ่งลง/กระเด็นชั่วคราว)
+    const gone = [...a.pocketed.map(p => p.id), ...a.off].map(id => this.balls.find(b => b.id === id)).filter(b => !b.on);
+    gone.forEach(b => b.on = true);
+    const wasBreak = this.breaking, wasOnEight = this.onEight(), legalIds = new Set(this.legalTargets().map(b => b.id));
+    gone.forEach(b => b.on = false);
+    const out = { foul: null, messages: [], keepTurn: false };
+    st.shots++;
+    const cue = this.balls[0];
+    if (a.cueGone) out.foul = a.cuePocketed ? 'cuePocketed' : 'cueOff';
+    else if (a.first === null) out.foul = 'noContact';
+    else if (!wasBreak && !legalIds.has(a.first)) out.foul = 'wrongBall';
+    else if (!wasBreak && a.pocketed.length === 0 && !a.cushionAfter) out.foul = 'noRail';
+    if (!out.foul && a.off.length) out.foul = 'ballOff';
+
+    const potted = a.pocketed.filter(p => p.id !== 0);
+    const eight = potted.find(p => p.id === 8), eightOff = a.off.includes(8);
+    const called = this.called;
+    this.called = null; this.ballInHand = null;
+
+    if (wasBreak) {
+      this.breaking = false;
+      const legalBreak = potted.length > 0 || a.railed.size >= 4;
+      if (out.foul) st.fouls++;
+      st.pots += potted.length;
+      if (eight || eightOff) {
+        const chooser = out.foul ? you : me;
+        this.turn = chooser;
+        if (a.cueGone) Layout.placeCue(this.table, this.balls, 'free');
+        this.decision = { type: 'eightOnBreak', player: chooser, options: ['spot', 'rebreak'], foul: !!out.foul, breaker: me };
+        out.messages.push('eightOnBreak');
+        return out;
+      }
+      if (!legalBreak) {
+        this.turn = you; if (!out.foul) { st.fouls++; }
+        const foul = out.foul; out.foul = out.foul || 'illegalBreak';
+        if (a.cueGone) Layout.placeCue(this.table, this.balls, 'free');
+        this.decision = { type: 'illegalBreak', player: you, options: ['accept', 'rerack'], foul: !!foul };
+        return out;
+      }
+      if (out.foul) return this.foulTurn(out, a);
+      if (potted.length) { out.keepTurn = true; st.run += potted.length; st.best = Math.max(st.best, st.run); }
+      else { st.run = 0; this.turn = you; }
+      return out;
+    }
+
+    if (eight || eightOff) {
+      const ok = eight && wasOnEight && !out.foul && eight.pocket === called;
+      this.winner = ok ? me : you;
+      if (ok) st.pots++;
+      out.messages.push(ok ? 'winEight' : eightOff ? 'loseOff' : !wasOnEight ? 'loseEarly' : out.foul ? 'loseFoul' : 'losePocket');
+      return out;
+    }
+    st.pots += potted.length;
+    if (out.foul) { st.fouls++; return this.foulTurn(out, a); }
+
+    if (this.groups[me] === null && potted.length) {
+      const k = this.balls.find(b => b.id === potted[0].id).kind;
+      this.groups[me] = k; this.groups[you] = k === 'solid' ? 'stripe' : 'solid';
+      out.messages.push(k === 'solid' ? 'gotSolid' : 'gotStripe');
+      out.keepTurn = true;
+    } else out.keepTurn = potted.some(p => this.balls.find(b => b.id === p.id).kind === this.groups[me]);
+    if (out.keepTurn) { st.run += potted.length; st.best = Math.max(st.best, st.run); }
+    else { st.run = 0; this.turn = you; }
+    return out;
+  }
+  foulTurn(out, a) {
+    this.stats[this.turn].run = 0;
+    this.turn = 1 - this.turn;
+    this.ballInHand = 'free';
+    if (a.cueGone || !this.balls[0].on) Layout.placeCue(this.table, this.balls, 'free');
+    return out;
+  }
+  decide(option) {
+    const d = this.decision; if (!d) return;
+    this.decision = null;
+    if (option === 'rerack') return this.rerack(d.player);
+    if (option === 'rebreak') return this.rerack(d.type === 'eightOnBreak' ? d.player : d.breaker);
+    if (option === 'spot') {
+      const e = this.balls.find(b => b.id === 8);
+      e.on = false;
+      Layout.place(e, Layout.alongLine(this.table, this.balls, this.table.a / 2, 0, e));
+      // ฟาวล์: คู่แข่ง (ผู้เลือก) วางลูกขาว / ไม่ฟาวล์: ผู้เบรกเล่นต่อ
+      this.turn = d.player;
+    }
+    if (d.foul) { this.ballInHand = 'free'; if (!this.balls[0].on) Layout.placeCue(this.table, this.balls, 'free'); }
+  }
+  // หมดเวลาแทง = ฟาวล์
+  timeout() {
+    this.stats[this.turn].fouls++; this.stats[this.turn].run = 0;
+    this.turn = 1 - this.turn; this.called = null;
+    this.ballInHand = this.breaking ? 'kitchen' : 'free';
+    if (this.breaking) Layout.placeCue(this.table, this.balls, 'kitchen');
+    return { foul: 'timeout', penalty: 0, messages: [] };
+  }
+  concede() { if (this.winner === null) this.winner = 1 - this.turn; }
+}
+
+class SnookerGame {
+  constructor(table, rand = Math.random) {
+    this.mode = 'snooker'; this.table = table; this.rand = rand;
+    this.balls = Layout.rackSnooker(table);
+    this.turn = 0; this.winner = null; this.scores = [0, 0]; this.breakPts = 0;
+    this.phase = 'red'; this.next = 2; this.nominated = null; this.freeBall = false;
+    this.ballInHand = 'D'; this.decision = null; this.respottedBlack = false;
+    this.stats = [0, 1].map(() => ({ shots: 0, pots: 0, fouls: 0, best: 0 }));
+  }
+  reds() { return this.balls.filter(b => b.on && b.kind === 'red').length; }
+  colorBall(v) { return this.balls.find(b => b.value === v && b.kind !== 'red'); }
+  ballsOnNormal() {
+    if (this.phase === 'red') return this.balls.filter(b => b.on && b.kind === 'red');
+    if (this.phase === 'color') return this.balls.filter(b => b.on && b.value >= 2);
+    return this.balls.filter(b => b.on && b.value === this.next && b.kind !== 'red');
+  }
+  needsNomination() { return this.phase === 'color' || this.freeBall; }
+  needsCall() { return false; }
+  legalTargets() {
+    if (this.freeBall) return this.nominated !== null ? [this.balls[this.nominated]] : this.balls.filter(b => this.canNominate(b));
+    if (this.phase === 'color' && this.nominated !== null) return [this.balls[this.nominated]];
+    return this.ballsOnNormal();
+  }
+  onValue() {
+    if (this.phase === 'red') return 1;
+    if (this.phase === 'clearance') return this.next;
+    return this.nominated !== null ? this.balls[this.nominated].value : 7;
+  }
+  canNominate(b) {
+    if (!b || !b.on || b.id === 0) return false;
+    if (this.freeBall) return !this.ballsOnNormal().includes(b) || this.phase === 'color';
+    return this.phase === 'color' && b.value >= 2;
+  }
+  nominate(id) { if (this.canNominate(this.balls[id])) this.nominated = id; }
+  canShoot() { return this.winner === null && !this.decision && (!this.needsNomination() || this.nominated !== null); }
+  remainingPoints() {
+    const clear = from => { let s = 0; for (let v = from; v <= 7; v++) if (this.colorBall(v).on) s += v; return s; };
+    if (this.phase === 'clearance') return clear(this.next);
+    return this.reds() * 8 + (this.phase === 'color' ? 7 : 0) + 27;
+  }
+
+  // สนุ๊ก: ไม่มีลูกเป้าลูกใดที่เล็งโดนได้ครบทั้งสองขอบ
+  isSnookered(from) {
+    const on = this.ballsOnNormal(), R = this.table.R;
+    const blockers = this.balls.filter(b => b.on && b.id !== 0 && !on.includes(b));
+    const clearPath = (x, y) => blockers.every(o => {
+      const dx = x - from.x, dy = y - from.y, L = dx * dx + dy * dy || 1e-9;
+      const k = Math.max(0, Math.min(1, ((o.x - from.x) * dx + (o.y - from.y) * dy) / L));
+      return Math.hypot(from.x + dx * k - o.x, from.y + dy * k - o.y) >= 2 * R - 1e-6;
+    });
+    return !on.some(t => {
+      const dx = t.x - from.x, dy = t.y - from.y, d = Math.hypot(dx, dy);
+      const beta = Math.asin(Math.min(1, 2 * R / d)), base = Math.atan2(dy, dx), len = Math.sqrt(Math.max(0, d * d - 4 * R * R));
+      return [-1, 1].every(s => clearPath(from.x + Math.cos(base + s * beta) * len, from.y + Math.sin(base + s * beta) * len));
+    });
+  }
+  snookeredInHand() {
+    const bx = -this.table.a + this.table.spec.baulk, r = this.table.spec.dRadius, cue = this.balls[0];
+    for (let i = 0; i <= 6; i++) for (let j = -6; j <= 6; j++) {
+      const x = bx - r * i / 6, y = r * j / 6;
+      if (Layout.legalPlacement(this.table, this.balls, 'D', x, y, cue) && !this.isSnookered({ x, y })) return false;
+    }
+    return true;
+  }
+
+  resolve(events) {
+    const me = this.turn, you = 1 - me, a = analyzeShot(events), st = this.stats[me];
+    const byId = id => this.balls.find(b => b.id === id);
+    const phase = this.phase, free = this.freeBall, nom = this.nominated !== null ? byId(this.nominated) : null;
+    const normal = this.balls.filter(b => (phase === 'red' ? b.kind === 'red' : phase === 'color' ? b === nom : b.value === this.next && b.kind !== 'red'));
+    const onVal = this.onValue();
+    const allowed = new Set((free ? [nom] : normal).map(b => b.id));
+    const pottable = new Set([...allowed, ...(free ? normal.map(b => b.id) : [])]);
+    const potted = a.pocketed.filter(p => p.id !== 0).map(p => byId(p.id));
+    const offs = a.off.filter(id => id !== 0).map(byId);
+    const onlyBlack = phase === 'clearance' && this.next === 7;
+    const out = { foul: null, penalty: 0, messages: [], keepTurn: false, points: 0 };
+    st.shots++;
+    const vals = [4, onVal];
+    if (a.cueGone) out.foul = a.cuePocketed ? 'cuePocketed' : 'cueOff';
+    if (a.first === null) { out.foul = out.foul || 'noContact'; }
+    else if (!allowed.has(a.first)) { out.foul = out.foul || 'wrongBall'; vals.push(byId(a.first).value); }
+    for (const b of potted) if (!pottable.has(b.id)) { out.foul = out.foul || 'wrongPot'; vals.push(b.value); }
+    for (const b of offs) { out.foul = out.foul || 'ballOff'; vals.push(b.value); }
+
+    this.ballInHand = null; this.freeBall = false; this.nominated = null;
+
+    if (out.foul) {
+      st.fouls++;
+      out.penalty = Math.min(7, Math.max(...vals));
+      this.scores[you] += out.penalty;
+      this.breakPts = 0;
+      for (const b of [...potted, ...offs]) if (b.kind !== 'red') Layout.respotColor(this.table, this.balls, b);
+      if (a.cueGone) { Layout.placeCue(this.table, this.balls, 'D'); this.ballInHand = 'D'; }
+      this.turn = you;
+      this.afterTurnEnds();
+      if (onlyBlack) { this.finishFrame(); return out; }
+      const snookered = a.cueGone ? this.snookeredInHand() : this.isSnookered(this.balls[0]);
+      this.decision = { type: 'foul', player: you, offender: me, options: ['play', 'again'], freeBall: snookered };
+      return out;
+    }
+
+    let points = 0;
+    if (phase === 'red') {
+      const reds = potted.filter(b => b.kind === 'red').length;
+      points = reds;
+      if (free && potted.includes(nom)) { points += 1; Layout.respotColor(this.table, this.balls, nom); }
+      if (points) this.phase = 'color';
+    } else if (phase === 'color') {
+      if (potted.length) {
+        points = onVal;
+        Layout.respotColor(this.table, this.balls, potted[0]);
+        if (this.reds() > 0) this.phase = 'red'; else { this.phase = 'clearance'; this.next = 2; }
+      }
+    } else {
+      const target = this.colorBall(this.next);
+      if (potted.includes(target)) {
+        points = this.next;
+        if (free && potted.includes(nom)) Layout.respotColor(this.table, this.balls, nom);
+        this.next++;
+      } else if (free && potted.includes(nom)) {
+        points = this.next; Layout.respotColor(this.table, this.balls, nom);
+      }
+    }
+    if (points) {
+      this.scores[me] += points; this.breakPts += points; st.pots += potted.length;
+      st.best = Math.max(st.best, this.breakPts);
+      out.points = points; out.keepTurn = true;
+      if (onlyBlack || (this.phase === 'clearance' && this.next > 7)) this.finishFrame();
+    } else {
+      this.turn = you; this.breakPts = 0; this.afterTurnEnds();
+    }
+    return out;
+  }
+  afterTurnEnds() {
+    if (this.reds() > 0) this.phase = 'red';
+    else {
+      this.phase = 'clearance';
+      let v = 2; while (v < 7 && !this.colorBall(v).on) v++;
+      this.next = v;
+    }
+  }
+  timeout() {
+    const me = this.turn, you = 1 - me;
+    const onVal = this.phase === 'color' && this.nominated === null ? 4 : this.onValue();
+    const penalty = Math.min(7, Math.max(4, onVal));
+    const onlyBlack = this.phase === 'clearance' && this.next === 7;
+    this.stats[me].fouls++; this.scores[you] += penalty; this.breakPts = 0;
+    this.freeBall = false; this.nominated = null; this.turn = you; this.afterTurnEnds();
+    const out = { foul: 'timeout', penalty, messages: [] };
+    if (onlyBlack) { this.finishFrame(); return out; }
+    const snookered = this.ballInHand ? this.snookeredInHand() : this.isSnookered(this.balls[0]);
+    this.decision = { type: 'foul', player: you, offender: me, options: ['play', 'again'], freeBall: snookered };
+    return out;
+  }
+  finishFrame() {
+    if (this.scores[0] !== this.scores[1]) { this.winner = this.scores[0] > this.scores[1] ? 0 : 1; return; }
+    // เสมอ: ตั้งดำใหม่ สุ่มผู้เล่นก่อน วางลูกขาวใน D
+    this.respottedBlack = true; this.phase = 'clearance'; this.next = 7; this.breakPts = 0; this.decision = null;
+    Layout.respotColor(this.table, this.balls, this.colorBall(7));
+    Layout.placeCue(this.table, this.balls, 'D'); this.ballInHand = 'D';
+    this.turn = this.rand() < 0.5 ? 0 : 1;
+  }
+  decide(option) {
+    const d = this.decision; if (!d) return;
+    this.decision = null;
+    if (option === 'again') { this.turn = d.offender; this.freeBall = false; }
+    else { this.turn = d.player; this.freeBall = d.freeBall; }
+  }
+  concede() { if (this.winner === null) this.winner = 1 - this.turn; }
+}
+
+class PracticeGame {
+  constructor(table, mode) {
+    this.mode = mode; this.practice = true; this.table = table;
+    this.balls = mode === 'pool' ? Layout.rackPool(table) : Layout.rackSnooker(table);
+    this.turn = 0; this.winner = null; this.ballInHand = 'free'; this.decision = null;
+    this.stats = [{ shots: 0, pots: 0, fouls: 0, best: 0 }];
+  }
+  legalTargets() { return this.balls.filter(b => b.on && b.id !== 0); }
+  needsCall() { return false; }
+  needsNomination() { return false; }
+  canShoot() { return true; }
+  resolve(events) {
+    const a = analyzeShot(events);
+    this.stats[0].shots++; this.stats[0].pots += a.pocketed.filter(p => p.id !== 0).length;
+    this.ballInHand = 'free';
+    if (a.cueGone) Layout.placeCue(this.table, this.balls, 'free');
+    return { foul: null, messages: [] };
+  }
+  concede() {}
+}
+
+// ===================== BOT =====================
+const Bot = (() => {
+  const clone = balls => balls.map(b => Object.assign({}, b));
+  function cloneGame(game) {
+    const g = Object.create(Object.getPrototypeOf(game));
+    Object.assign(g, game);
+    g.balls = clone(game.balls);
+    g.stats = game.stats.map(s => Object.assign({}, s));
+    if (game.scores) g.scores = game.scores.slice();
+    if (game.groups) g.groups = game.groups.slice();
+    return g;
+  }
+  function pathClear(balls, x0, y0, x1, y1, R, skip) {
+    const dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy || 1e-9;
+    return balls.every(o => {
+      if (!o.on || skip.includes(o.id)) return true;
+      const k = Math.max(0, Math.min(1, ((o.x - x0) * dx + (o.y - y0) * dy) / L));
+      return Math.hypot(x0 + dx * k - o.x, y0 + dy * k - o.y) >= 2 * R - 0.0005;
+    });
+  }
+  // ช็อตตรง: ลูกเป้าที่ถูกกติกา x หลุมที่ทางไม่ถูกบัง
+  function candidates(game, targets, cue = game.balls[0]) {
+    const T = game.table, R = T.R, list = [];
+    for (const t of targets) T.pockets.forEach((k, pi) => {
+      const tx = k.aim.x - t.x, ty = k.aim.y - t.y, d2 = Math.hypot(tx, ty);
+      const ux = tx / d2, uy = ty / d2;
+      const approach = ux * k.axis.x + uy * k.axis.y;
+      if (approach < (k.corner ? 0.35 : 0.55)) return;
+      const gx = t.x - ux * 2 * R, gy = t.y - uy * 2 * R;
+      if (Math.abs(gx) > T.a - R + 0.004 || Math.abs(gy) > T.b - R + 0.004) return;
+      const cx = gx - cue.x, cy = gy - cue.y, d1 = Math.hypot(cx, cy);
+      if (d1 < 1e-4) return;
+      const cos = (cx * ux + cy * uy) / d1;
+      if (cos < Math.cos(CONFIG.bot.maxCutDeg * Math.PI / 180)) return;
+      if (!pathClear(game.balls, cue.x, cue.y, gx, gy, R, [0, t.id])) return;
+      if (!pathClear(game.balls, t.x, t.y, k.aim.x, k.aim.y, R, [0, t.id])) return;
+      // ความเสี่ยงลูกขาวลง: เส้นแทนเจนต์หลังชนพุ่งเข้าหลุม
+      let risk = 0;
+      let px = cx / d1 - ux * cos, py = cy / d1 - uy * cos; const pl = Math.hypot(px, py);
+      if (pl > 0.05) { px /= pl; py /= pl; for (const q of T.pockets) {
+        const along = (q.x - gx) * px + (q.y - gy) * py;
+        if (along > 0 && Math.abs((q.x - gx) * py - (q.y - gy) * px) < q.r) risk = Math.max(risk, 0.35);
+      } } else risk = 0.15;
+      const score = Math.pow(cos, 1.5) * approach / ((1 + d1) * (1 + 1.6 * d2)) * (1 - risk);
+      const power = Math.min(0.85, 0.2 + 0.13 * (d1 + d2 / Math.max(cos, 0.3)) + (1 - cos) * 0.15);
+      list.push({ target: t.id, pocket: pi, angle: Math.atan2(cy, cx), power, score, cos, tipX: 0, tipY: 0 });
+    });
+    return list.sort((p, q) => q.score - p.score);
+  }
+
+  // จำลองช็อตแล้วประเมินผลตามกติกา
+  function tryShot(game, shot) {
+    const g = cloneGame(game);
+    if (shot.cuePos) Layout.place(g.balls[0], shot.cuePos);
+    if (shot.nominate !== undefined && shot.nominate !== null) g.nominated = shot.nominate;
+    if (g.needsCall && g.needsCall()) g.called = shot.pocket ?? 0;
+    const me = g.turn;
+    Physics.strike(g.table, g.balls[0], shot.angle, Physics.powerToSpeed(g.table.mode, shot.power), shot.tipX || 0, shot.tipY || 0);
+    const sim = Physics.simulate(g.table, g.balls, 20, 1 / 240);
+    const res = g.resolve(sim.events);
+    return { g, res, me };
+  }
+  function positionValue(g) {
+    if (g.winner !== null || !g.balls[0].on) return 0;
+    if (g.needsNomination && g.needsNomination()) g.nominated = null;
+    const c = candidates(g, g.legalTargets());
+    return c.length ? c[0].score : 0;
+  }
+  function evaluate(game, shot, cfg) {
+    const { g, res, me } = tryShot(game, shot);
+    if (g.winner !== null) return g.winner === me ? 1000 : -1000;
+    if (res.foul || g.decision) return -100;
+    if (res.keepTurn) return 100 + shot.score * 40 + (cfg.position ? positionValue(g) * 80 : 0);
+    return -positionValue(g) * 60;
+  }
+
+  function cuePositions(game, targets) {
+    const T = game.table, R = T.R, out = [], cue = game.balls[0];
+    for (const t of targets) T.pockets.forEach(k => {
+      const dx = k.aim.x - t.x, dy = k.aim.y - t.y, d = Math.hypot(dx, dy), ux = dx / d, uy = dy / d;
+      for (const back of [0.22, 0.4]) {
+        const x = t.x - ux * (2 * R + back), y = t.y - uy * (2 * R + back);
+        if (Layout.legalPlacement(T, game.balls, game.ballInHand, x, y, cue)) out.push({ x, y });
+      }
+    });
+    if (game.ballInHand === 'D') {
+      const bx = -T.a + T.spec.baulk, r = T.spec.dRadius;
+      for (let i = 0; i <= 3; i++) for (let j = -3; j <= 3; j++) {
+        const x = bx - r * i / 4, y = r * j / 3.5;
+        if (Layout.legalPlacement(T, game.balls, 'D', x, y, cue)) out.push({ x, y });
+      }
+    }
+    return out;
+  }
+
+  const gauss = () => Math.random() + Math.random() + Math.random() - 1.5;
+  const pause = () => new Promise(r => setTimeout(r, 0));
+
+  // คืนค่า { angle, power, tipX, tipY, pocket, nominate, cuePos }
+  async function choose(game, level, noNoise) {
+    const cfg = CONFIG.bot[level];
+    const T = game.table, R = T.R;
+    let targets = game.legalTargets();
+    let best = null;
+
+    if (game.mode === 'pool' && game.breaking) {
+      const apex = game.balls.filter(b => b.on && b.id).sort((p, q) => p.x - q.x)[0];
+      const cue = game.balls[0];
+      best = { angle: Math.atan2(apex.y - cue.y, apex.x - cue.x), power: 0.95, tipX: 0, tipY: 0.05 };
+    } else {
+      let list = [];
+      if (game.ballInHand) {
+        const positions = cuePositions(game, targets);
+        for (const p of positions) {
+          const c = candidates(game, targets, Object.assign({}, game.balls[0], p, { on: true }))[0];
+          if (c) list.push(Object.assign(c, { cuePos: p }));
+        }
+        list.sort((p, q) => q.score - p.score);
+      }
+      if (!list.length) list = candidates(game, targets);
+      if (game.needsNomination && game.needsNomination())
+        list.forEach(c => { c.nominate = c.target; c.score *= 0.5 + game.balls[c.target].value / 10; });
+      list.sort((p, q) => q.score - p.score);
+
+      if (list.length && !cfg.simulate) best = list[0];
+      else if (list.length) {
+        let bestV = -Infinity, n = 0;
+        const variants = cfg.position ? [[1, 0], [1.3, 0], [1, -0.3], [1, 0.3], [0.78, 0]] : [[1, 0], [1.3, 0]];
+        outer: for (const c of list.slice(0, 8)) for (const [pm, ty] of variants) {
+          if (n++ >= cfg.simulate) break outer;
+          const s = Object.assign({}, c, { power: Math.min(1, c.power * pm), tipY: ty });
+          const v = evaluate(game, s, cfg);
+          if (v > bestV) { bestV = v; best = s; }
+          if (n % 3 === 0) await pause();
+        }
+        if (bestV < 50) best = null;            // ไม่มีช็อตลง -> เล่นกัน
+      }
+      if (!best) best = await safety(game, level, targets);
+    }
+    const shot = Object.assign({}, best);
+    if (!noNoise) {
+      shot.angle += gauss() * cfg.angleErr * Math.PI / 180;
+      shot.power = Math.max(0.05, Math.min(1, shot.power * (1 + gauss() * cfg.powerErr)));
+    }
+    if (shot.pocket === undefined) shot.pocket = nearestPocket(game);
+    if (game.needsNomination && game.needsNomination() && (shot.nominate === undefined || shot.nominate === null)) shot.nominate = shot.target;
+    return shot;
+  }
+  function nearestPocket(game) {
+    const e = game.balls.find(b => b.id === 8) || game.balls[0];
+    let bi = 0, bd = Infinity;
+    game.table.pockets.forEach((k, i) => { const d = Math.hypot(k.x - e.x, k.y - e.y); if (d < bd) { bd = d; bi = i; } });
+    return bi;
+  }
+
+  // แทงกันที่ถูกกติกา (ยิงเข้าลูกตรง หรือสะท้อนชิ่ง)
+  async function safety(game, level, targets) {
+    const T = game.table, R = T.R, cue = game.balls[0], cfg = CONFIG.bot[level];
+    const need = game.needsNomination && game.needsNomination();
+    const dist = t => Math.hypot(t.x - cue.x, t.y - cue.y);
+    const shots = [];
+    for (const t of targets.slice().sort((p, q) => dist(p) - dist(q))) {
+      const d = dist(t), base = Math.atan2(t.y - cue.y, t.x - cue.x);
+      const spread = Math.asin(Math.min(1, 2 * R / d));
+      for (const f of [0, -0.7, 0.7, -0.92, 0.92]) {
+        const angle = base + spread * f;
+        const gx = cue.x + Math.cos(angle) * Math.max(0, d - 2 * R), gy = cue.y + Math.sin(angle) * Math.max(0, d - 2 * R);
+        const open = pathClear(game.balls, cue.x, cue.y, gx, gy, R, [0, t.id]);
+        for (const power of [0.22, 0.38]) shots.push({ angle, power, tipX: 0, tipY: 0, target: t.id, open, nominate: need ? t.id : null });
+      }
+    }
+    shots.sort((p, q) => q.open - p.open);
+    // แก้สนุ๊ก: สะท้อนชิ่งหนึ่งครั้ง (ภาพสะท้อนของลูกเป้า) และกวาดมุมรอบทิศ
+    for (const t of targets.slice(0, 6)) {
+      for (const [mx, my] of [[2 * (T.a - R) - t.x, t.y], [-2 * (T.a - R) - t.x, t.y], [t.x, 2 * (T.b - R) - t.y], [t.x, -2 * (T.b - R) - t.y]])
+        for (const power of [0.35, 0.55]) shots.push({ angle: Math.atan2(my - cue.y, mx - cue.x), power, tipX: 0, tipY: 0, target: t.id, open: false, nominate: need ? t.id : null });
+    }
+    const openCount = shots.filter(s => s.open).length;
+    const limit = Math.max(cfg.simulate, 14);
+    let best = null, bestV = -Infinity, legal = 0;
+    const consider = (s) => {
+      const { g, res, me } = tryShot(game, s);
+      let v;
+      if (g.winner !== null) v = g.winner === me ? 1000 : -1000;
+      else if (res.foul || g.decision) v = -200;
+      else { legal++; v = res.keepTurn ? 50 : (level === 'easy' ? Math.random() : -positionValue(g) * 100); }
+      if (v > bestV) { bestV = v; best = s; }
+    };
+    let i = 0;
+    for (; i < shots.length && (i < limit || !legal); i++) {
+      consider(shots[i]);
+      if (i % 3 === 0) await pause();
+      if (i > 90) break;
+    }
+    for (let k = 0; !legal && k < 144; k++) {
+      consider({ angle: k * Math.PI * 2 / 144 * 5, power: 0.3 + (k % 3) * 0.2, tipX: 0, tipY: 0, target: targets[0].id, nominate: need ? targets[0].id : null });
+      if (k % 3 === 0) await pause();
+    }
+    return best || shots[0];
+  }
+
+  function decide(game, level) {
+    const d = game.decision;
+    if (d.type === 'eightOnBreak') return 'spot';
+    if (d.type === 'illegalBreak') return 'accept';
+    if (d.freeBall) return 'play';
+    const g = cloneGame(game); g.decision = Object.assign({}, d); g.decide('play');
+    const c = candidates(g, g.legalTargets());
+    return (c.length && c[0].score > (level === 'easy' ? 0 : 0.08)) || g.ballInHand ? 'play' : 'again';
+  }
+  return { choose, decide, candidates, tryShot, cloneGame };
+})();
+
+// ===================== ONLINE: ผู้ตัดสินฝั่ง host (ไม่ยุ่งกับเครือข่ายและหน้าจอ) =====================
+const Sync = (() => {
+  const FIELDS = ['turn', 'winner', 'stats', 'ballInHand', 'decision', 'breaking', 'groups', 'called',
+    'scores', 'breakPts', 'phase', 'next', 'nominated', 'freeBall', 'respottedBlack'];
+  function snapshot(game) {
+    const s = { balls: game.balls.map(b => [b.x, b.y, b.on ? 1 : 0]) };
+    for (const f of FIELDS) if (f in game) s[f] = game[f];
+    return JSON.parse(JSON.stringify(s));
+  }
+  function apply(game, s) {
+    s.balls.forEach(([x, y, on], id) => Object.assign(game.balls[id], { x, y, on: !!on, vx: 0, vy: 0, wx: 0, wy: 0, wz: 0 }));
+    const copy = JSON.parse(JSON.stringify(s));
+    for (const f of FIELDS) if (f in copy) game[f] = copy[f];
+  }
+  // จำลองช็อตทั้งไม้ แล้วบันทึกเส้นทางลูก: frames[i] = [id,x,y, id,x,y, ...] เฉพาะลูกที่ขยับ (หน่วย 0.1 มม.)
+  function record(table, balls) {
+    const every = CONFIG.net.sampleEvery, events = [], frames = [], out = [];
+    const last = balls.map(b => [Math.round(b.x * 1e4), Math.round(b.y * 1e4)]);
+    const max = CONFIG.physics.maxShotSeconds * CONFIG.physics.hz;
+    let heard = 0;
+    const sample = () => {
+      const f = [];
+      for (const b of balls) {
+        const x = Math.round(b.x * 1e4), y = Math.round(b.y * 1e4);
+        if (x !== last[b.id][0] || y !== last[b.id][1]) { f.push(b.id, x, y); last[b.id] = [x, y]; }
+      }
+      frames.push(f);
+    };
+    for (let i = 1; i <= max; i++) {
+      Physics.step(table, balls, events);
+      for (; heard < events.length; heard++) {
+        const e = events[heard];
+        out.push([frames.length, e.type, e.a, e.pocket ?? -1, Math.round((e.speed || 0) * 100)]);
+      }
+      if (i % every === 0) { sample(); if (!Physics.isMoving(balls)) break; }
+      else if (i === max) sample();
+    }
+    Physics.settle(balls);
+    const dt = every * Physics.DT;
+    return { events, track: { dt, frames, events: out, duration: frames.length * dt } };
+  }
+  return { snapshot, apply, record };
+})();
+
+class Authority {
+  constructor(emit, rand = Math.random) { this.emit = emit; this.rand = rand; this.game = null; this.rev = 0; }
+  start(mode, first = 0) {
+    this.mode = mode; this.table = Physics.buildTable(mode);
+    this.game = mode === 'pool' ? new PoolGame(this.table, this.rand) : new SnookerGame(this.table, this.rand);
+    this.game.turn = first;
+    this.phase = 'aim'; this.clock = CONFIG.net.turnSeconds; this.anim = 0; this.reason = null; this.turnNo = 0;
+    this.rev++;
+    this.emit('start', this.state());
+  }
+  state(info) {
+    return { rev: this.rev, mode: this.mode, turnNo: this.turnNo, phase: this.phase, clock: Math.max(0, this.clock),
+             reason: this.reason, info: info || null, snap: Sync.snapshot(this.game) };
+  }
+  // ใครต้องเป็นฝ่ายกระทำตอนนี้
+  actor() { return this.phase === 'decide' ? this.game.decision.player : this.game.turn; }
+  settlePhase() {
+    const g = this.game;
+    this.phase = g.winner !== null ? 'over' : g.decision ? 'decide' : 'aim';
+    this.clock = CONFIG.net.turnSeconds; this.turnNo++;
+  }
+  publish(info) { this.rev++; this.emit('state', this.state(info)); }
+
+  handle(player, type, d) {
+    const g = this.game;
+    if (!g || !d || g.winner !== null) return false;
+    if (type === 'concede') { g.decision = null; g.winner = 1 - player; this.phase = 'over'; this.reason = 'conceded'; this.publish(); return true; }
+    if (d.turnNo !== this.turnNo || player !== this.actor()) return this.reject();
+    if (type === 'decision') {
+      if (this.phase !== 'decide' || !g.decision.options.includes(d.option)) return this.reject();
+      g.decide(d.option); this.settlePhase(); this.publish(); return true;
+    }
+    if (type === 'shot') return this.phase === 'aim' ? this.shot(player, d) : this.reject();
+    return false;
+  }
+  reject() { this.publish(); return false; }   // ส่งสถานะจริงกลับไปทับ
+
+  shot(player, d) {
+    const g = this.game, num = v => typeof v === 'number' && Number.isFinite(v);
+    const tip = d.tip || {};
+    if (!num(d.angle) || Math.abs(d.angle) > 1000 || !num(d.power) || d.power <= 0.03 || d.power > 1) return this.reject();
+    if (!num(tip.x) || !num(tip.y) || Math.hypot(tip.x, tip.y) > CONFIG.shot.maxTip + 1e-6) return this.reject();
+    const cue = g.balls[0];
+    let place = null;
+    if (d.cue && g.ballInHand) {
+      if (!num(d.cue.x) || !num(d.cue.y) || !Layout.legalPlacement(this.table, g.balls, g.ballInHand, d.cue.x, d.cue.y, cue)) return this.reject();
+      place = d.cue;
+    }
+    if (g.needsCall() && !(Number.isInteger(d.call) && d.call >= 0 && d.call < 6)) return this.reject();
+    if (g.needsNomination() && !(Number.isInteger(d.nom) && g.canNominate(g.balls[d.nom]))) return this.reject();
+    if (place) Layout.place(cue, place);
+    if (g.needsNomination()) g.nominate(d.nom);
+    if (g.needsCall()) g.called = d.call;
+
+    const before = Sync.snapshot(g), speed = Physics.powerToSpeed(this.mode, d.power);
+    Physics.strike(this.table, cue, d.angle, speed, tip.x, tip.y);
+    const rec = Sync.record(this.table, g.balls);
+    const res = g.resolve(rec.events);
+    const end = res.messages.find(m => /^(win|lose)/.test(m));
+    if (end) this.reason = end;
+    const info = { foul: res.foul || null, penalty: res.penalty || 0, messages: res.messages, shooter: player };
+    this.phase = 'anim'; this.anim = rec.track.duration + 0.15; this.info = info;
+    this.rev++; this.turnNo++;
+    this.emit('shot', { rev: this.rev, by: player, angle: d.angle, power: d.power, tip: { x: tip.x, y: tip.y }, speed, before, track: rec.track, state: this.state(info) });
+    return true;
+  }
+
+  tick(dt) {
+    if (!this.game || this.phase === 'over') return;
+    if (this.phase === 'anim') {
+      this.anim -= dt;
+      if (this.anim <= 0) { this.settlePhase(); this.publish(); }
+      return;
+    }
+    this.clock -= dt;
+    if (this.clock > -CONFIG.net.latencyGrace) return;
+    const g = this.game;
+    if (this.phase === 'decide') { g.decide(g.decision.options[0]); this.settlePhase(); this.publish(); return; }
+    const shooter = g.turn, res = g.timeout();
+    this.settlePhase();
+    this.publish({ foul: res.foul, penalty: res.penalty, messages: [], shooter });
+  }
+}
+
+// ===================== NETWORK (PeerJS / WebRTC) =====================
+const Net = (() => {
+  const N = CONFIG.net;
+  const TYPES = new Set(['hello', 'welcome', 'full', 'lobby', 'ready', 'start', 'shot', 'state', 'aim', 'decision', 'concede', 'chat', 'rematch', 'bye', 'ping', 'pong']);
+
+  const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(N.codeLength)), v => N.codeChars[v % N.codeChars.length]).join('');
+  const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, N.codeLength);
+  const validCode = s => s.length === N.codeLength && [...s].every(c => N.codeChars.includes(c));
+  const cleanText = (s, max) => typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, max) : '';
+
+  function makePeer(id) {
+    const opts = Object.assign({ config: { iceServers: N.iceServers, sdpSemantics: 'unified-plan' }, debug: 0 }, N.server || {});
+    return id ? new Peer(id, opts) : new Peer(opts);
+  }
+
+  // ตัวกรองข้อความ: ต้องมีชนิดที่รู้จัก เลขลำดับใหม่กว่าเดิม และข้อมูลเป็นออบเจกต์
+  function makeFilter() {
+    let last = 0;
+    return m => {
+      if (!m || typeof m !== 'object' || !TYPES.has(m.k) || !Number.isInteger(m.n) || m.n <= last || !m.d || typeof m.d !== 'object') return null;
+      last = m.n;
+      return m;
+    };
+  }
+
+  // หนึ่งการเชื่อมต่อ: เลขลำดับ + ping + ตรวจหลุด
+  function link(conn, onMessage, onLost) {
+    let seq = 0, dead = false, heard = Date.now(), ticked = Date.now(), timer = null;
+    const filter = makeFilter();
+    const L = {
+      ping: null,
+      send(k, d = {}) { if (!dead && conn.open) { try { conn.send({ k, n: ++seq, d }); } catch (e) { console.warn(e); } } },
+      close() { dead = true; clearInterval(timer); try { conn.close(); } catch (e) {} },
+    };
+    const lost = () => { if (dead) return; L.close(); onLost(L); };
+    conn.on('data', raw => {
+      if (dead) return;
+      heard = Date.now();
+      const m = filter(raw); if (!m) return;
+      if (m.k === 'ping') return L.send('pong', { ts: m.d.ts });
+      if (m.k === 'pong') { if (typeof m.d.ts === 'number') L.ping = Math.max(0, Date.now() - m.d.ts); return; }
+      onMessage(m.k, m.d, L);
+    });
+    conn.on('close', lost);
+    conn.on('error', lost);
+    const beat = () => {
+      const now = Date.now();
+      if (now - ticked > N.pingEvery * 2000) heard = now;   // แท็บถูกพักไว้ ไม่นับว่าอีกฝั่งหาย
+      ticked = now;
+      if (now - heard > N.lostAfter * 1000) return lost();
+      L.send('ping', { ts: now });
+    };
+    timer = setInterval(beat, N.pingEvery * 1000);
+    L.send('ping', { ts: Date.now() });
+    return L;
+  }
+  return { newCode, cleanCode, validCode, cleanText, makePeer, makeFilter, link };
+})();
+
+// ===================== ONLINE: ห้อง การเชื่อมต่อ และการซิงก์ =====================
+const Online = (() => {
+  const N = CONFIG.net;
+  let S = null;                    // สถานะห้องปัจจุบัน
+  let ui = null;                   // ฟังก์ชันจาก App
+  const store = {
+    get: () => { try { return JSON.parse(sessionStorage.getItem('bld3d-room') || 'null'); } catch (e) { return null; } },
+    set: v => { try { v ? sessionStorage.setItem('bld3d-room', JSON.stringify(v)) : sessionStorage.removeItem('bld3d-room'); } catch (e) {} },
+  };
+  const setUrl = code => { try { const u = new URL(location.href); code ? u.searchParams.set('room', code) : u.searchParams.delete('room'); history.replaceState(null, '', u); } catch (e) {} };
+
+  const blank = role => ({ role, me: role === 'host' ? 0 : 1, code: '', mode: 'pool', names: ['', ''], ready: [false, false], rematch: [false, false],
+    inGame: false, connected: false, peer: null, link: null, token: '', authority: null, lostAt: 0, timers: [], welcomed: false, chatAt: [0, 0], opening: true });
+
+  function teardown() {
+    if (!S) return;
+    const s = S; S = null;
+    s.timers.forEach(clearInterval);
+    if (s.link) s.link.close();
+    if (s.peer) setTimeout(() => s.peer.destroy(), 300);
+  }
+  // ออกจากห้องโดยตั้งใจ
+  function leave() {
+    if (!S) return;
+    if (S.link) S.link.send('bye');
+    store.set(null); setUrl(null); teardown();
+  }
+  function fail(key) { store.set(null); setUrl(null); teardown(); ui.netFail(key); }
+  const every = (ms, fn) => S.timers.push(setInterval(fn, ms));
+
+  // ---------- สร้างห้อง ----------
+  function host(name, mode) {
+    teardown(); S = blank('host'); S.mode = mode; S.names[0] = name; S.ready[0] = true;
+    const s = S, started = Date.now();
+    let tries = 0;
+    const open = () => {
+      const code = Net.newCode(), peer = Net.makePeer(N.idPrefix + code);
+      s.peer = peer;
+      peer.on('open', () => {
+        if (S !== s || !s.opening) return;
+        s.opening = false; s.code = code; s.connected = true; ui.lobby(view());
+      });
+      peer.on('connection', accept);
+      peer.on('error', e => {
+        if (S !== s) return;
+        if (s.opening && e.type === 'unavailable-id' && ++tries < 5) { peer.destroy(); return open(); }
+        if (s.opening) fail('errServer');
+      });
+    };
+    open();
+    let last = performance.now();
+    every(100, () => {
+      const now = performance.now(), dt = Math.min(2, (now - last) / 1000); last = now;
+      if (s.opening) { if (Date.now() - started > N.connectTimeout * 1000) fail('errServer'); return; }
+      if (s.peer.disconnected && !s.peer.destroyed) s.peer.reconnect();
+      if (s.inGame && s.lostAt) {
+        const left = N.reconnectWindow - (Date.now() - s.lostAt) / 1000;
+        ui.waiting(Math.ceil(left));
+        if (left <= 0) { s.lostAt = 0; s.inGame = false; s.token = ''; s.names[1] = ''; s.ready[1] = false; s.authority = null; ui.waiting(null); ui.lobby(view()); ui.toast('oppGone'); }
+      } else if (s.inGame && s.authority) s.authority.tick(dt);
+    });
+  }
+
+  function accept(conn) {
+    const s = S; if (!s) return;
+    let L = null, greeted = false;
+    conn.on('open', () => {
+      if (S !== s) return conn.close();
+      L = Net.link(conn, (k, d, l) => {
+        if (!greeted) { if (k !== 'hello') return; greeted = hello(l, d); return; }
+        if (l === s.link) fromGuest(k, d);
+      }, l => { if (l === s.link) guestLost(); });
+      setTimeout(() => { if (!greeted) L.close(); }, N.connectTimeout * 1000);
+    });
+  }
+  function hello(L, d) {
+    const s = S, token = Net.cleanText(d.token, 64), name = Net.cleanText(d.name, N.nameMax) || 'Guest';
+    if (!token) return false;
+    if (s.token && s.token !== token) { L.send('full'); setTimeout(() => L.close(), 800); return false; }
+    const returning = s.token === token;
+    if (s.link) s.link.close();
+    s.link = L; s.token = token; s.names[1] = name; if (!returning) s.ready[1] = false;
+    s.lostAt = 0; ui.waiting(null);
+    L.send('welcome', { mode: s.mode, names: s.names, ready: s.ready, rematch: s.rematch, state: s.inGame ? s.authority.state() : null });
+    if (s.inGame) ui.sync(view()); else ui.lobby(view());
+    return true;
+  }
+  function guestLost() {
+    const s = S; s.link = null;
+    if (s.inGame && s.authority.phase !== 'over') { s.lostAt = Date.now(); ui.waiting(N.reconnectWindow); }
+    else if (s.inGame) { s.rematch = [false, false]; ui.rematch(s.rematch); }
+    else { s.token = ''; s.names[1] = ''; s.ready[1] = false; ui.lobby(view()); }
+  }
+  function fromGuest(k, d) {
+    const s = S;
+    if (k === 'ready' && !s.inGame) { s.ready[1] = !!d.ready; broadcastLobby(); }
+    else if (k === 'bye') {
+      s.link.close(); s.link = null; s.token = ''; s.names[1] = ''; s.ready[1] = false;
+      const was = s.inGame; s.inGame = false; s.authority = null; s.lostAt = 0;
+      ui.lobby(view()); if (was) ui.toast('oppLeft');
+    } else if (k === 'aim') ui.aim(d);
+    else if (k === 'chat') chatIn(1, d);
+    else if ((k === 'shot' || k === 'decision' || k === 'concede') && s.inGame) s.authority.handle(1, k, d);
+    else if (k === 'rematch') vote(1);
+  }
+  function broadcastLobby() {
+    if (S.link) S.link.send('lobby', { mode: S.mode, names: S.names, ready: S.ready });
+    ui.lobby(view());
+  }
+  function emit(type, data) {                 // ผู้ตัดสิน -> ทั้งสองจอ
+    if (S.link) S.link.send(type, data);
+    deliver(type, data);
+  }
+  function deliver(type, data) {
+    if (type === 'start') ui.begin(data, view());
+    else if (type === 'shot') ui.shot(data);
+    else ui.state(data);
+  }
+  function startGame() {
+    if (!S || S.role !== 'host' || !S.link || !S.ready[1] || S.inGame) return;
+    S.inGame = true; S.rematch = [false, false];
+    S.authority = new Authority(emit);
+    S.games = 0;
+    S.authority.start(S.mode, 0);
+  }
+  function vote(player) {
+    const s = S;
+    if (!s.inGame || !s.authority || s.authority.phase !== 'over') return;
+    s.rematch[player] = true;
+    if (s.rematch[0] && s.rematch[1]) { s.rematch = [false, false]; s.authority.start(s.mode, ++s.games % 2); }
+    else { if (s.link) s.link.send('rematch', { votes: s.rematch }); ui.rematch(s.rematch); }
+  }
+
+  // ---------- เข้าร่วมห้อง ----------
+  function join(code, name) {
+    teardown(); S = blank('guest'); S.code = code; S.names[1] = name;
+    const s = S, saved = store.get();
+    s.token = saved && saved.code === code ? saved.token : Net.newCode() + Net.newCode() + Net.newCode();
+    store.set({ code, token: s.token, name });
+    setUrl(code);
+    const started = Date.now();
+    let attemptAt = 0;
+    const attempt = () => {
+      attemptAt = Date.now();
+      if (s.conn) { try { s.conn.close(); } catch (e) {} }
+      if (s.peer) s.peer.destroy();
+      const peer = s.peer = Net.makePeer();
+      peer.on('open', () => {
+        if (S !== s || peer !== s.peer) return;
+        s.serverOk = true;
+        const conn = s.conn = peer.connect(N.idPrefix + code, { reliable: true });
+        conn.on('open', () => {
+          if (S !== s || conn !== s.conn) return conn.close();
+          const L = s.link = Net.link(conn, (k, d, l) => { if (l === s.link) fromHost(k, d); }, l => { if (l === s.link) hostLost(); });
+          L.send('hello', { token: s.token, name });
+        });
+      });
+      peer.on('error', e => {
+        if (S !== s || peer !== s.peer) return;
+        if (!s.welcomed && e.type === 'peer-unavailable') fail('errNoRoom');
+      });
+    };
+    attempt();
+    every(500, () => {
+      if (!s.welcomed) { if (Date.now() - started > N.connectTimeout * 1000) fail(s.serverOk ? 'errNat' : 'errServer'); return; }
+      if (!s.lostAt) return;
+      const left = N.reconnectWindow - (Date.now() - s.lostAt) / 1000;
+      if (left <= 0) return fail('errLost');
+      ui.waiting(Math.ceil(left));
+      if (Date.now() - attemptAt > 7000) attempt();
+    });
+    s.retry = attempt;
+  }
+  function hostLost() {
+    const s = S; s.link = null; s.connected = false;
+    if (!s.welcomed) return;
+    s.lostAt = Date.now(); ui.waiting(N.reconnectWindow);
+    setTimeout(() => { if (S === s && s.lostAt) s.retry(); }, 1000);
+  }
+  function takeRoom(d) {
+    if (d.mode === 'pool' || d.mode === 'snooker') S.mode = d.mode;
+    if (Array.isArray(d.names)) S.names = [0, 1].map(i => Net.cleanText(d.names[i], N.nameMax));
+    if (Array.isArray(d.ready)) S.ready = [!!d.ready[0], !!d.ready[1]];
+  }
+  const okState = st => st && st.snap && Array.isArray(st.snap.balls) && Number.isInteger(st.rev);
+  function fromHost(k, d) {
+    const s = S;
+    if (k === 'welcome') {
+      takeRoom(d); const again = s.welcomed; s.welcomed = true; s.connected = true; s.lostAt = 0; ui.waiting(null);
+      s.inGame = okState(d.state);
+      if (s.inGame) { ui.begin(d.state, view()); if (Array.isArray(d.rematch)) ui.rematch(d.rematch); }
+      else { ui.lobby(view()); if (again) ui.toast('reconnected'); }
+    } else if (k === 'full') fail('errFull');
+    else if (k === 'lobby') { takeRoom(d); s.inGame = false; ui.lobby(view()); }
+    else if (k === 'start' && okState(d)) { s.inGame = true; s.mode = d.mode; ui.begin(d, view()); }
+    else if (k === 'shot' && s.inGame && d.track && d.before && okState(d.state)) ui.shot(d);
+    else if (k === 'state' && s.inGame && okState(d)) ui.state(d);
+    else if (k === 'aim') ui.aim(d);
+    else if (k === 'chat') chatIn(0, d);
+    else if (k === 'rematch' && Array.isArray(d.votes)) ui.rematch(d.votes);
+    else if (k === 'bye') fail('errHostLeft');
+  }
+
+  // ---------- การกระทำของผู้เล่นเครื่องนี้ ----------
+  function chatIn(from, d) {
+    const text = Net.cleanText(d.text, N.chatMax), now = Date.now();
+    if (!text || now - S.chatAt[from] < 400) return;
+    S.chatAt[from] = now; ui.chat(from, text);
+  }
+  const send = (k, d) => {                    // shot / decision / concede
+    if (!S || !S.inGame) return;
+    if (S.role === 'host') S.authority.handle(0, k, d); else if (S.link) S.link.send(k, d);
+  };
+  function chat(text) {
+    text = Net.cleanText(text, N.chatMax);
+    if (!S || !text || !S.link || Date.now() - S.chatAt[S.me] < 500) return false;
+    S.chatAt[S.me] = Date.now(); S.link.send('chat', { text }); ui.chat(S.me, text); return true;
+  }
+  const view = () => ({ role: S.role, me: S.me, code: S.code, mode: S.mode, names: S.names.slice(), ready: S.ready.slice(), inGame: S.inGame });
+
+  return {
+    init: api => {
+      ui = api;
+      window.addEventListener('pagehide', () => { if (S && S.role === 'host' && S.link) S.link.send('bye'); });
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && S && S.role === 'host' && S.peer && S.peer.disconnected && !S.peer.destroyed) S.peer.reconnect(); });
+    },
+    host, join, leave, send, chat, startGame,
+    ready: v => { if (S && S.role === 'guest' && S.link) { S.ready[1] = v; S.link.send('ready', { ready: v }); ui.lobby(view()); } },
+    aim: d => { if (S && S.link) S.link.send('aim', d); },
+    rematch: () => { if (!S) return; if (S.role === 'host') vote(0); else if (S.link) S.link.send('rematch', {}); },
+    saved: () => store.get(),
+    get active() { return !!S; },
+    get ping() { return S && S.link ? S.link.ping : null; },
+    get connected() { return !!(S && S.link && !S.lostAt); },
+    get info() { return S ? view() : null; },
+    get test() { return S; },
+  };
+})();
+
+// ===================== AUDIO (Web Audio API) =====================
+const Sound = (() => {
+  let ctx = null, noise = null, enabled = true, last = {};
+  function unlock() {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      ctx = new AC();
+      noise = ctx.createBuffer(1, ctx.sampleRate * 0.3, ctx.sampleRate);
+      const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+  }
+  function tone(freq, endFreq, dur, gain, type = 'sine', delay = 0) {
+    const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + dur);
+  }
+  function burst(freq, q, dur, gain, delay = 0) {
+    const t = ctx.currentTime + delay, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = noise; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.connect(f).connect(g).connect(ctx.destination); s.start(t); s.stop(t + dur);
+  }
+  function play(kind, speed) {
+    if (!enabled || !ctx) return;
+    if (ctx.currentTime - (last[kind] || -1) < 0.012) return;
+    last[kind] = ctx.currentTime;
+    const v = Math.min(1, Math.max(0.04, speed / 4));
+    if (kind === 'cue') { tone(900, 300, 0.07, 0.35 * v + 0.05, 'triangle'); burst(2200, 1, 0.04, 0.4 * v + 0.05); }
+    else if (kind === 'ball') { tone(3200, 2500, 0.045, 0.3 * v); burst(4500, 2, 0.025, 0.5 * v); }
+    else if (kind === 'cushion') { tone(170, 70, 0.12, 0.5 * v); burst(500, 1, 0.06, 0.25 * v); }
+    else if (kind === 'pocket') { tone(140, 55, 0.25, 0.4 * Math.max(0.3, v)); burst(350, 2, 0.18, 0.5 * Math.max(0.3, v), 0.05); burst(900, 3, 0.08, 0.2, 0.16); }
+  }
+  return { unlock, play, setEnabled: v => { enabled = v; } };
+})();
+
+// ===================== RENDERING (Three.js) =====================
+// โลก 3 มิติ: X = x ของฟิสิกส์, Y = ความสูง, Z = -y
+const Render = (() => {
+  let renderer, scene, camera, sun, tableGroup, ballGroup, table = null;
+  let meshes = [], blobs = [], drops = new Map(), quality = 'high', lamps;
+  const guide = {}, cueStick = {}, pocketMarks = [];
+  const cam = { mode: 'top', theta: -Math.PI / 2, phi: 0.75, radius: 3, pos: null, look: null, up: null };
+  const margins = { top: 150, bottom: 90, side: 60 };
+  const V = (x, y, h = 0) => new THREE.Vector3(x, h, -y);
+
+  function canvasTex(w, h, draw, srgb = true) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    draw(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c);
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }
+  const speckle = (g, w, h, n, alpha) => {
+    for (let i = 0; i < n; i++) { g.fillStyle = (i & 1 ? 'rgba(255,255,255,' : 'rgba(0,0,0,') + alpha + ')'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+  };
+  const woodTex = () => canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = '#5a2f16'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) {
+      g.strokeStyle = `rgba(${i % 3 ? '30,12,4' : '150,90,45'},${0.1 + Math.random() * 0.25})`;
+      g.lineWidth = 0.5 + Math.random() * 3; const y = Math.random() * h;
+      g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * 0.3, y + Math.random() * 20 - 10, w * 0.6, y + Math.random() * 20 - 10, w, y); g.stroke();
+    }
+  });
+
+  function init(canvas) {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color('#0c0f14');
+    camera = new THREE.PerspectiveCamera(32, 1, 0.02, 60);
+    cam.pos = new THREE.Vector3(0, 5, 0.01); cam.look = new THREE.Vector3(); cam.up = new THREE.Vector3(0, 0, -1);
+    scene.add(new THREE.HemisphereLight('#fff6e6', '#1a1410', 1.15));
+    sun = new THREE.DirectionalLight('#fff1d6', 1.25);
+    sun.position.set(0.25, 2.6, 0.35); sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -2.2, right: 2.2, top: 1.4, bottom: -1.4, near: 1, far: 4 });
+    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.004;
+    scene.add(sun);
+    for (const x of [-0.8, 0.8]) { const p = new THREE.PointLight('#ffd9a0', 0.7, 4, 1.6); p.position.set(x, 0.95, 0); scene.add(p); }
+    resize();
+    window.addEventListener('resize', resize);
+  }
+  function setQuality(q) {
+    quality = q;
+    const Q = CONFIG.quality[q];
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, Q.pixelRatio));
+    renderer.shadowMap.enabled = Q.shadows; sun.castShadow = Q.shadows;
+    scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
+    resize();
+  }
+  function resize() { renderer.setSize(window.innerWidth, window.innerHeight, false); camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); }
+
+  function disposeGroup(g) {
+    if (!g) return;
+    g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+    scene.remove(g);
+  }
+  function extrude(points, y0, y1, mat, holes) {
+    const shape = new THREE.Shape(points.map(p => new THREE.Vector2(p.x, p.y)));
+    if (holes) shape.holes.push(new THREE.Path(holes.map(p => new THREE.Vector2(p.x, p.y))));
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: y1 - y0, bevelEnabled: false });
+    geo.rotateX(-Math.PI / 2); geo.translate(0, y0, 0);
+    const m = new THREE.Mesh(geo, mat); m.receiveShadow = true;
+    return m;
+  }
+
+  function buildTable(t) {
+    table = t;
+    disposeGroup(tableGroup);
+    tableGroup = new THREE.Group(); scene.add(tableGroup);
+    const S = t.spec, a = t.a, b = t.b, R = t.R;
+    const cw = 0.066, railW = S.rail;
+    // ผ้าสักหลาด (เจาะรูหลุม)
+    const W = (a + cw + 0.03) * 2, H = (b + cw + 0.03) * 2, px = 2048 / W;
+    const cloth = canvasTex(2048, Math.round(H * px), (g, w, h) => {
+      g.fillStyle = S.cloth; g.fillRect(0, 0, w, h); speckle(g, w, h, 45000, 0.05);
+      const X = x => (x + W / 2) * px, Y = y => (H / 2 - y) * px;
+      g.strokeStyle = 'rgba(255,255,255,.55)'; g.fillStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 3;
+      const dot = (x, y) => { g.beginPath(); g.arc(X(x), Y(y), 5, 0, 7); g.fill(); };
+      if (t.mode === 'snooker') {
+        const bx = -a + S.baulk;
+        g.beginPath(); g.moveTo(X(bx), Y(-b)); g.lineTo(X(bx), Y(b)); g.stroke();
+        g.beginPath(); g.arc(X(bx), Y(0), S.dRadius * px, Math.PI / 2, Math.PI * 1.5); g.stroke();
+        Object.values(Layout.snookerSpots(t)).forEach(p => dot(p.x, p.y));
+      } else {
+        g.beginPath(); g.moveTo(X(-a / 2), Y(-b)); g.lineTo(X(-a / 2), Y(b)); g.stroke(); dot(a / 2, 0);
+      }
+      g.globalCompositeOperation = 'destination-out';
+      for (const k of t.pockets) { g.beginPath(); g.arc(X(k.x), Y(k.y), k.r * 0.96 * px, 0, 7); g.fill(); }
+    });
+    const bed = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: cloth, roughness: 0.95, alphaTest: 0.5 }));
+    bed.rotation.x = -Math.PI / 2; bed.receiveShadow = true; tableGroup.add(bed);
+
+    const cushionMat = new THREE.MeshStandardMaterial({ color: S.cushion, roughness: 0.9 });
+    for (const c of t.cushions) {
+      const pts = c.nose, o = c.out;
+      const edge = o.x ? o.x * (a + cw) : o.y * (b + cw);
+      const back = p => o.x ? { x: edge, y: p.y } : { x: p.x, y: edge };
+      tableGroup.add(extrude([...pts, back(pts[pts.length - 1]), back(pts[0])], 0.001, R * 1.35, cushionMat));
+    }
+    // ขอบไม้: รูด้านใน = สี่เหลี่ยมหลังชิ่ง + วงกลมหลุม
+    const ia = a + cw, ib = b + cw, inner = [];
+    for (let i = 0; i < 1440; i++) {
+      const th = i / 1440 * Math.PI * 2, dx = Math.cos(th), dy = Math.sin(th);
+      let r = Math.min(ia / Math.abs(dx), ib / Math.abs(dy));
+      for (const k of t.pockets) {
+        const pr = k.r * 1.08, proj = k.x * dx + k.y * dy, d2 = k.x * k.x + k.y * k.y - proj * proj;
+        if (proj > 0 && d2 < pr * pr) r = Math.max(r, proj + Math.sqrt(pr * pr - d2));
+      }
+      inner.push({ x: dx * r, y: dy * r });
+    }
+    const oa = a + cw + railW, ob = b + cw + railW, rc = 0.11, outer = [];
+    [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]].forEach(([sx, sy, q]) => {
+      for (let i = 0; i <= 8; i++) { const th = (q + i / 8) * Math.PI / 2; outer.push({ x: sx * (oa - rc) + Math.cos(th) * rc, y: sy * (ob - rc) + Math.sin(th) * rc }); }
+    });
+    const wood = woodTex(); wood.wrapS = wood.wrapT = THREE.RepeatWrapping; wood.repeat.set(0.9, 0.9);
+    const woodMat = new THREE.MeshStandardMaterial({ map: wood, roughness: 0.38, metalness: 0.05 });
+    tableGroup.add(extrude(outer, -0.14, R * 1.55, woodMat, inner));
+    const under = new THREE.Mesh(new THREE.BoxGeometry(oa * 1.8, 0.04, ob * 1.8), woodMat); under.position.y = -0.17; tableGroup.add(under);
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.055, 0.62, 16), woodMat);
+      leg.position.copy(V(sx * (oa - 0.2), sy * (ob - 0.18), -0.5)); tableGroup.add(leg);
+    }
+    const dmat = new THREE.MeshStandardMaterial({ color: '#e8dcc0', roughness: 0.3 });
+    const diamond = (x, y) => { const d = new THREE.Mesh(new THREE.CircleGeometry(0.009, 4), dmat); d.rotation.x = -Math.PI / 2; d.position.copy(V(x, y, R * 1.55 + 0.001)); tableGroup.add(d); };
+    for (let i = 1; i < 8; i++) if (i !== 4) for (const s of [-1, 1]) diamond(-a + i * a / 4, s * (b + cw + railW / 2));
+    for (let i = 1; i < 4; i++) for (const s of [-1, 1]) diamond(s * (a + cw + railW / 2), -b + i * b / 2);
+    // ตาข่ายหลุม
+    const net = canvasTex(128, 128, (g, w, h) => {
+      g.strokeStyle = 'rgba(220,210,185,.75)'; g.lineWidth = 3;
+      for (let i = -w; i < w * 2; i += 22) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + h, h); g.stroke(); g.beginPath(); g.moveTo(i, 0); g.lineTo(i - h, h); g.stroke(); }
+    });
+    net.wrapS = THREE.RepeatWrapping; net.repeat.set(3, 1);
+    const netMat = new THREE.MeshBasicMaterial({ map: net, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+    const black = new THREE.MeshBasicMaterial({ color: '#030303' });
+    pocketMarks.length = 0;
+    t.pockets.forEach(k => {
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(k.r * 0.98, k.r * 0.7, 0.11, 24, 1, true), netMat);
+      tube.position.copy(V(k.x, k.y, -0.056)); tableGroup.add(tube);
+      const floor = new THREE.Mesh(new THREE.CircleGeometry(k.r * 0.99, 24), black);
+      floor.rotation.x = -Math.PI / 2; floor.position.copy(V(k.x, k.y, -0.115)); tableGroup.add(floor);
+      const mark = new THREE.Mesh(new THREE.RingGeometry(k.r * 0.85, k.r * 1.2, 32), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, depthTest: false }));
+      mark.rotation.x = -Math.PI / 2; mark.position.copy(V(k.x, k.y, R * 1.6)); mark.visible = false; mark.renderOrder = 5;
+      tableGroup.add(mark); pocketMarks.push(mark);
+    });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshStandardMaterial({ color: '#17131a', roughness: 1 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.y = -0.81; tableGroup.add(floor);
+    // โคมเหนือโต๊ะ
+    lamps = new THREE.Group(); tableGroup.add(lamps);
+    const shade = new THREE.MeshStandardMaterial({ color: '#173d2c', roughness: 0.35, metalness: 0.4, side: THREE.DoubleSide });
+    const bulb = new THREE.MeshBasicMaterial({ color: '#fff0c8' });
+    for (const x of [-a * 0.55, 0, a * 0.55]) {
+      const s = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.13, 28, 1, true), shade); s.position.set(x, 1.05, 0); lamps.add(s);
+      const l = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 10), bulb); l.position.set(x, 1.0, 0); lamps.add(l);
+    }
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(a * 1.3, 0.02, 0.02), shade); bar.position.y = 1.13; lamps.add(bar);
+    buildHelpers();
+  }
+
+  function ballTexture(ball, mode) {
+    return canvasTex(512, 256, (g, w, h) => {
+      const P = CONFIG.poolColors;
+      if (ball.id === 0) {
+        g.fillStyle = P[0]; g.fillRect(0, 0, w, h); g.fillStyle = '#c4202a';
+        for (const [x, y] of [[0, 128], [128, 128], [256, 128], [384, 128], [512, 128]]) { g.beginPath(); g.arc(x, y, 11, 0, 7); g.fill(); }
+        g.fillRect(0, 0, w, 10); g.fillRect(0, h - 10, w, 10);
+        return;
+      }
+      if (mode === 'snooker') { g.fillStyle = CONFIG.snookerColors[ball.kind]; g.fillRect(0, 0, w, h); return; }
+      const n = ball.num, color = P[n > 8 ? n - 8 : n];
+      g.fillStyle = n > 8 ? P[0] : color; g.fillRect(0, 0, w, h);
+      if (n > 8) { g.fillStyle = color; g.fillRect(0, 62, w, 132); }
+      for (const x of [128, 384]) {
+        g.fillStyle = P[0]; g.beginPath(); g.arc(x, 128, 44, 0, 7); g.fill();
+        g.fillStyle = '#111'; g.font = 'bold 54px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(String(n), x, 131);
+        if (n === 6 || n === 9) g.fillRect(x - 17, 156, 34, 5);
+      }
+    });
+  }
+
+  function buildBalls(balls) {
+    disposeGroup(ballGroup);
+    ballGroup = new THREE.Group(); scene.add(ballGroup);
+    meshes = []; blobs = []; drops.clear();
+    const R = table.R, seg = CONFIG.quality[quality].seg;
+    const geo = new THREE.SphereGeometry(R, seg, Math.round(seg * 0.7));
+    const blobTex = canvasTex(64, 64, g => {
+      const gr = g.createRadialGradient(32, 32, 4, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    });
+    const blobGeo = new THREE.PlaneGeometry(R * 3, R * 3), blobMat = new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false });
+    const cache = {};
+    for (const b of balls) {
+      const key = table.mode === 'snooker' ? b.kind : b.id;
+      cache[key] = cache[key] || new THREE.MeshStandardMaterial({ map: ballTexture(b, table.mode), roughness: 0.16, metalness: 0.02 });
+      const m = new THREE.Mesh(geo, cache[key]); m.castShadow = true; m.receiveShadow = false;
+      if (table.mode === 'pool' && b.id) m.quaternion.setFromEuler(new THREE.Euler(Math.PI / 2 - 0.5, (Math.random() - 0.5) * 2, 0));
+      ballGroup.add(m); meshes[b.id] = m;
+      const s = new THREE.Mesh(blobGeo, blobMat); s.rotation.x = -Math.PI / 2; ballGroup.add(s); blobs[b.id] = s;
+    }
+    sync(balls, 0);
+  }
+
+  const axis = () => new THREE.Vector3();
+  let tmpAxis, tmpQ;
+  function roll(balls, dt) {
+    tmpAxis = tmpAxis || axis(); tmpQ = tmpQ || new THREE.Quaternion();
+    for (const b of balls) {
+      if (!b.on) continue;
+      const w = Math.hypot(b.wx, b.wy, b.wz);
+      if (w < 1e-4) continue;
+      tmpAxis.set(b.wx / w, b.wz / w, -b.wy / w);
+      tmpQ.setFromAxisAngle(tmpAxis, w * dt);
+      meshes[b.id].quaternion.premultiply(tmpQ);
+    }
+  }
+  function dropBall(id, pocket) { const k = table.pockets[pocket]; drops.set(id, { t: 0, from: meshes[id].position.clone(), to: V(k.x, k.y, -0.08) }); }
+
+  function sync(balls, dt) {
+    for (const b of balls) {
+      const m = meshes[b.id], s = blobs[b.id];
+      if (b.on) {
+        drops.delete(b.id);
+        m.visible = s.visible = true;
+        m.position.set(b.x, table.R, -b.y); s.position.set(b.x, 0.0015, -b.y);
+      } else {
+        s.visible = false;
+        const d = drops.get(b.id);
+        if (d && d.t < 1) { d.t = Math.min(1, d.t + dt * 2.8); m.position.lerpVectors(d.from, d.to, d.t); m.visible = d.t < 1; }
+        else m.visible = false;
+      }
+    }
+  }
+
+  function buildHelpers() {
+    const flat = (color, opacity) => {
+      const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
+      m.visible = false; m.renderOrder = 3; tableGroup.add(m); return m;
+    };
+    guide.main = flat('#ffffff', 0.75); guide.obj = flat('#ffd23f', 0.95); guide.cue = flat('#6fd6ff', 0.9);
+    const ring = new THREE.RingGeometry(table.R * 0.86, table.R, 32); ring.rotateX(-Math.PI / 2);
+    guide.ghost = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, depthWrite: false }));
+    guide.ghost.visible = false; tableGroup.add(guide.ghost);
+    guide.sel = new THREE.Mesh(ring.clone().scale(1.45, 1, 1.45), new THREE.MeshBasicMaterial({ color: '#ffd23f', depthTest: false, transparent: true }));
+    guide.sel.visible = false; guide.sel.renderOrder = 6; tableGroup.add(guide.sel);
+
+    const g = new THREE.Group(); tableGroup.add(g);
+    const part = (r0, r1, len, start, color) => {
+      const geo = new THREE.CylinderGeometry(r0, r1, len, 14); geo.rotateZ(-Math.PI / 2); // แกน +X ชี้ไปทางปลายคิว
+      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.4 }));
+      m.position.x = -start - len / 2; m.castShadow = true; g.add(m);
+    };
+    part(0.0062, 0.0062, 0.008, 0, '#2a6fb0'); part(0.0064, 0.0064, 0.018, 0.008, '#efe7d2');
+    part(0.0065, 0.0095, 0.82, 0.026, '#d9a866'); part(0.0095, 0.0145, 0.55, 0.846, '#3a1c10');
+    g.visible = false; cueStick.group = g;
+  }
+
+  function segment(mesh, x0, y0, x1, y1, width, h) {
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    mesh.visible = len > 0.001;
+    mesh.position.set((x0 + x1) / 2, h, -(y0 + y1) / 2);
+    mesh.rotation.y = Math.atan2(y1 - y0, x1 - x0);
+    mesh.scale.set(len, 1, width);
+  }
+  function showGuide(info) {
+    if (!guide.main) return;
+    if (!info) { guide.main.visible = guide.obj.visible = guide.cue.visible = guide.ghost.visible = false; return; }
+    const h = table.R, w = table.R * 0.17;
+    segment(guide.main, info.from.x, info.from.y, info.hit.x, info.hit.y, w, h);
+    guide.ghost.visible = true; guide.ghost.position.copy(V(info.hit.x, info.hit.y, h));
+    if (info.obj) segment(guide.obj, info.obj.x, info.obj.y, info.obj.x + info.obj.dx, info.obj.y + info.obj.dy, w, h); else guide.obj.visible = false;
+    if (info.cue) segment(guide.cue, info.hit.x, info.hit.y, info.hit.x + info.cue.dx, info.hit.y + info.cue.dy, w, h); else guide.cue.visible = false;
+  }
+  // pull: ระยะง้างไม้ (ม.)
+  function showCue(s) {
+    const g = cueStick.group; if (!g) return;
+    if (!s) { g.visible = false; return; }
+    const R = table.R, dx = Math.cos(s.angle), dy = Math.sin(s.angle);
+    const back = R + 0.008 + s.pull;
+    const x = s.x + dy * s.tipX * R - dx * back, y = s.y - dx * s.tipX * R - dy * back;
+    g.position.set(x, R + s.tipY * R + back * 0.11, -y);
+    g.rotation.set(0, s.angle, -0.11, 'YXZ');
+    g.visible = true;
+  }
+  function showPockets(show, called) {
+    pocketMarks.forEach((m, i) => { m.visible = show; m.material.opacity = i === called ? 1 : 0.28; m.material.color.set(i === called ? '#ff5a3c' : '#ffd23f'); });
+  }
+  function showSelected(ball) { if (!guide.sel) return; guide.sel.visible = !!ball; if (ball) guide.sel.position.copy(V(ball.x, ball.y, table.R * 0.3)); }
+
+  function setMode(m) { cam.mode = m; }
+  function orbit(dx, dy) { cam.theta -= dx * 0.006; cam.phi = Math.max(0.12, Math.min(1.45, cam.phi - dy * 0.005)); }
+  function zoom(f) { cam.radius = Math.max(0.6, Math.min(7, cam.radius * f)); }
+  function resetOrbit() { cam.theta = -Math.PI / 2; cam.phi = 0.8; cam.radius = table.a * (camera.aspect < 1 ? 4.6 : 2.7); }
+
+  function updateCamera(cueBall, angle, dt) {
+    if (!table) return;
+    const w = window.innerWidth, h = window.innerHeight;
+    const pos = new THREE.Vector3(), look = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    let fov = 36, offset = 0;
+    if (cam.mode === 'top') {
+      fov = 30;
+      const portrait = h > w;
+      const oa = table.a + 0.066 + table.spec.rail, ob = table.b + 0.066 + table.spec.rail;
+      const short = h <= 500;
+      const top = short ? 78 : portrait ? 175 : margins.top, bottom = short ? 66 : margins.bottom, side = portrait ? (w <= 520 ? 56 : margins.side) : short ? 150 : margins.side + 16;
+      const usableH = Math.max(120, h - top - bottom), usableW = Math.max(200, w - side * 2);
+      const tn = Math.tan(fov * Math.PI / 360);
+      const vHalf = portrait ? oa : ob, hHalf = portrait ? ob : oa;
+      const dist = Math.max(vHalf * h / usableH / tn, hHalf * w / usableW / (tn * camera.aspect));
+      pos.set(0, dist, 0.0001); up.set(portrait ? 1 : 0, 0, portrait ? 0 : -1);
+      offset = (bottom - top) / 2;
+    } else if (cam.mode === 'cue') {
+      const narrow = camera.aspect < 1;
+      fov = narrow ? 58 : 42;
+      const dx = Math.cos(angle), dy = Math.sin(angle), back = narrow ? 0.9 : 0.78;
+      pos.copy(V(cueBall.x - dx * back, cueBall.y - dy * back, 0.46));
+      look.copy(V(cueBall.x + dx * 0.45, cueBall.y + dy * 0.45, 0));
+    } else {
+      pos.set(Math.cos(cam.theta) * Math.sin(cam.phi), Math.cos(cam.phi), -Math.sin(cam.theta) * Math.sin(cam.phi)).multiplyScalar(cam.radius);
+    }
+    const k = dt ? 1 - Math.exp(-dt * 9) : 1;
+    cam.pos.lerp(pos, k); cam.look.lerp(look, k); cam.up.lerp(up, k).normalize();
+    camera.position.copy(cam.pos); camera.up.copy(cam.up); camera.lookAt(cam.look);
+    camera.fov = fov;
+    if (offset) camera.setViewOffset(w, h, 0, offset, w, h); else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+    if (lamps) lamps.visible = cam.pos.y < 0.9 || (cam.mode === 'orbit' && cam.phi > 0.95);
+  }
+  const ray = () => new THREE.Raycaster();
+  let caster;
+  function pick(clientX, clientY) {
+    caster = caster || ray();
+    caster.setFromCamera(new THREE.Vector2(clientX / window.innerWidth * 2 - 1, -(clientY / window.innerHeight) * 2 + 1), camera);
+    const out = new THREE.Vector3();
+    if (!caster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -table.R), out)) return null;
+    return { x: out.x, y: -out.z };
+  }
+  const draw = () => renderer.render(scene, camera);
+  return { init, setQuality, buildTable, buildBalls, sync, roll, dropBall, showGuide, showCue, showPockets, showSelected,
+           setMode, orbit, zoom, resetOrbit, updateCamera, pick, draw, get camMode() { return cam.mode; } };
+})();
+
+// ===================== INPUT (เมาส์ / สัมผัส / คีย์บอร์ด) =====================
+const Input = (() => {
+  function init(api) {
+    const canvas = document.getElementById('view');
+    const pointers = new Map();
+    let drag = null, pinch = 0;
+    const pos = e => ({ x: e.clientX, y: e.clientY });
+    canvas.addEventListener('pointerdown', e => {
+      Sound.unlock(); canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, pos(e));
+      if (pointers.size === 2) { const [p, q] = [...pointers.values()]; pinch = Math.hypot(p.x - q.x, p.y - q.y); drag = null; return; }
+      const world = Render.pick(e.clientX, e.clientY);
+      drag = { start: pos(e), last: pos(e), world, moved: false, ball: api.canGrabCue(world) };
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, pos(e));
+      if (pointers.size === 2) {
+        const [p, q] = [...pointers.values()], d = Math.hypot(p.x - q.x, p.y - q.y);
+        if (pinch && d) Render.zoom(pinch / d); pinch = d; return;
+      }
+      if (!drag) return;
+      const dx = e.clientX - drag.last.x, dy = e.clientY - drag.last.y;
+      if (Math.hypot(e.clientX - drag.start.x, e.clientY - drag.start.y) > 7) drag.moved = true;
+      const world = Render.pick(e.clientX, e.clientY);
+      if (drag.moved) {
+        if (drag.ball) api.moveCue(world);
+        else if (Render.camMode === 'orbit') Render.orbit(dx, dy);
+        else if (Render.camMode === 'cue') api.rotateAim(-dx * 0.0032);
+        else if (world && drag.world) api.rotateAround(drag.world, world);
+      }
+      drag.world = world; drag.last = pos(e);
+    });
+    const end = e => {
+      if (drag && !drag.moved && e.type === 'pointerup' && pointers.size === 1) api.tap(Render.pick(e.clientX, e.clientY));
+      pointers.delete(e.pointerId); pinch = 0; drag = null;
+    };
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
+    canvas.addEventListener('wheel', e => { e.preventDefault(); if (Render.camMode === 'orbit') Render.zoom(e.deltaY > 0 ? 1.08 : 0.92); }, { passive: false });
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+    // ปุ่มเล็งละเอียด (กดค้างได้)
+    for (const [id, dir] of [['fineL', 1], ['fineR', -1]]) {
+      const el = document.getElementById(id);
+      let timer = null, n = 0;
+      const stop = () => { clearInterval(timer); timer = null; };
+      el.addEventListener('pointerdown', e => {
+        e.preventDefault(); stop(); n = 0; api.rotateAim(dir * 0.0017);
+        timer = setInterval(() => { n++; if (n > 5) api.rotateAim(dir * (n > 30 ? 0.006 : 0.0017)); }, 55);
+      });
+      for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, stop);
+    }
+
+    // แถบพลัง: ดึงลงแล้วปล่อย
+    const bar = document.getElementById('power');
+    let pull = null;
+    bar.addEventListener('pointerdown', e => {
+      e.preventDefault(); Sound.unlock();
+      if (!api.canAct()) return;
+      bar.setPointerCapture(e.pointerId); pull = { y: e.clientY, h: bar.clientHeight * 0.85 };
+    });
+    bar.addEventListener('pointermove', e => { if (pull) api.setPower(Math.max(0, Math.min(1, (e.clientY - pull.y) / pull.h))); });
+    bar.addEventListener('pointerup', () => { if (pull) { pull = null; api.release(); } });
+    bar.addEventListener('pointercancel', () => { if (pull) { pull = null; api.setPower(0); } });
+
+    // จุดแทงบนลูกขาว
+    const spin = document.getElementById('spinPad');
+    let spinning = false;
+    const setSpin = e => {
+      const r = spin.getBoundingClientRect();
+      api.setTip(((e.clientX - r.left) / r.width - 0.5) * 2 * 0.8, -(((e.clientY - r.top) / r.height) - 0.5) * 2 * 0.8);
+    };
+    spin.addEventListener('pointerdown', e => { e.preventDefault(); spinning = true; spin.setPointerCapture(e.pointerId); setSpin(e); });
+    spin.addEventListener('pointermove', e => { if (spinning) setSpin(e); });
+    spin.addEventListener('pointerup', () => spinning = false);
+    spin.addEventListener('pointercancel', () => spinning = false);
+
+    window.addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.key === 'Escape') api.togglePause();
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); api.rotateAim(e.shiftKey ? 0.001 : 0.01); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); api.rotateAim(e.shiftKey ? -0.001 : -0.01); }
+      else if (e.key === 'c' || e.key === 'C') api.nextCamera();
+    });
+  }
+  return { init };
+})();
+
+// ===================== UI + ตัวควบคุมเกม =====================
+const TEXT = {
+  th: {
+    title: 'บิลเลียด 3D', sub: 'พูล 8 ลูก · สนุกเกอร์', pool: 'พูล 8 ลูก', snooker: 'สนุกเกอร์', play: 'เริ่มเล่น',
+    mode: 'โหมด', opp: 'คู่แข่ง', two: '2 คน', easy: 'บอทง่าย', medium: 'บอทกลาง', hard: 'บอทยาก', practice: 'ฝึกซ้อม',
+    settings: 'ตั้งค่า', howto: 'วิธีเล่น', back: 'กลับ', lang: 'ภาษา', sound: 'เสียง', on: 'เปิด', off: 'ปิด',
+    guide: 'เส้นนำทาง', short: 'สั้น', gmed: 'กลาง', long: 'ยาว', quality: 'คุณภาพกราฟิก', low: 'ประหยัด', high: 'สูง',
+    p1: 'ผู้เล่น 1', p2: 'ผู้เล่น 2', bot: 'บอท', you: 'คุณ',
+    pause: 'หยุดเกม', resume: 'เล่นต่อ', restart: 'เริ่มใหม่', menu: 'เมนูหลัก', concede: 'ยอมแพ้', confirmConcede: 'กดอีกครั้งเพื่อยอมแพ้',
+    camTop: 'ด้านบน', camCue: 'หลังคิว', camOrbit: 'หมุนอิสระ', power: 'ดึงลง', rerack: 'จัดลูกใหม่',
+    center: 'กลาง', follow: 'สกรูหน้า', draw: 'สกรูหลัง', left: 'ไซด์ซ้าย', right: 'ไซด์ขวา', spin: 'จุดแทง',
+    turn: 'ตาของ {0}', thinking: '{0} กำลังคิด…', moving: 'ลูกกำลังวิ่ง…',
+    open: 'โต๊ะเปิด', solid: 'ลูกเต็ม (1–7)', stripe: 'ลูกคาด (9–15)', target: 'ลูกที่ต้องแทง: {0}', any: 'ลูกเต็มหรือลูกคาด', breakShot: 'เบรก',
+    eight: 'ลูก 8', callPocket: 'แตะเลือกหลุมสำหรับลูก 8', inHand: 'ลากลูกขาวเพื่อวาง', inKitchen: 'ลากลูกขาววางหลังเส้นหัวโต๊ะ', inD: 'ลากลูกขาววางในเขต D',
+    red: 'แดง', yellow: 'เหลือง', green: 'เขียว', brown: 'น้ำตาล', blue: 'น้ำเงิน', pink: 'ชมพู', black: 'ดำ', colour: 'ลูกสี',
+    pickColour: 'เลือกลูกสี', freeBall: 'ฟรีบอล: เลือกลูกที่จะใช้แทน', brk: 'เบรก {0}', left_: 'บนโต๊ะ {0}', diff: 'ต่าง {0}',
+    foul: 'ฟาวล์', cuePocketed: 'ลูกขาวลงหลุม', cueOff: 'ลูกขาวกระเด็นออกโต๊ะ', noContact: 'ไม่โดนลูกใด', wrongBall: 'ชนลูกผิดก่อน', noRail: 'ไม่มีลูกลงหรือโดนชิ่ง',
+    ballOff: 'ลูกกระเด็นออกโต๊ะ', wrongPot: 'ลูกผิดลงหลุม', illegalBreak: 'เบรกไม่ถูกกติกา', gotSolid: '{0} ได้ลูกเต็ม', gotStripe: '{0} ได้ลูกคาด', pts: '+{0} แต้มให้ {1}',
+    eightBreakT: 'ลูก 8 ลงตอนเบรก', illegalT: 'เบรกไม่ถูกกติกา', foulT: 'ฟาวล์ — {0} เลือก', chooser: '{0} เป็นผู้เลือก',
+    spot: 'ตั้งลูก 8 กลับ แล้วเล่นต่อ', rebreak: 'เบรกใหม่', accept: 'เล่นต่อจากตำแหน่งนี้', rerackO: 'จัดลูกใหม่', playO: 'เล่นเอง', again: 'ให้คนฟาวล์เล่นต่อ', fbNote: 'มีฟรีบอลถ้าเลือกเล่นเอง',
+    wins: '{0} ชนะ!', winEight: 'เก็บลูก 8 ลงหลุมที่เลือก', loseEarly: 'ลูก 8 ลงก่อนเวลา', losePocket: 'ลูก 8 ลงผิดหลุม', loseFoul: 'ลูก 8 ลงพร้อมฟาวล์', loseOff: 'ลูก 8 กระเด็นออกโต๊ะ', conceded: 'คู่แข่งยอมแพ้',
+    respotBlack: 'แต้มเสมอ ตั้งดำใหม่', shots: 'ไม้แทง', pots: 'ลูกลง', fouls: 'ฟาวล์', best: 'ต่อเนื่องสูงสุด', score: 'แต้ม', playAgain: 'เล่นใหม่',
+    online: 'เล่นออนไลน์กับเพื่อน', yourName: 'ชื่อของคุณ', createRoom: 'สร้างห้อง', joinRoom: 'เข้าร่วมห้อง', roomCode: 'รหัสห้อง 6 ตัว', connecting: 'กำลังเชื่อมต่อ…', waitRoom: 'ห้องรอ', copyCode: 'คัดลอกรหัส', copyLink: 'คัดลอกลิงก์เชิญ', copied: 'คัดลอกแล้ว', readyOn: 'พร้อม', readyOff: 'ยังไม่พร้อม', iAmReady: 'ฉันพร้อมแล้ว', notReady: 'ยกเลิกพร้อม', startMatch: 'เริ่มเกม', waitingFriend: 'รอเพื่อนเข้าห้อง…', waitHost: 'รอเจ้าของห้องกดเริ่ม', hostTag: 'เจ้าของห้อง', leaveRoom: 'ออกจากห้อง', yourTurn: 'ตาของคุณ', timeout: 'หมดเวลา', chat: 'แชต', send: 'ส่ง', reconnecting: 'การเชื่อมต่อหลุด รอเชื่อมใหม่ {0} วินาที', reconnected: 'เชื่อมต่อใหม่แล้ว', oppGone: 'เพื่อนไม่กลับมา ปิดเกมนี้แล้ว', oppLeft: 'เพื่อนออกจากห้อง', askRematch: 'ขอเล่นใหม่', waitRematch: 'รออีกฝ่ายตกลง…', oppRematch: 'ตกลงเล่นใหม่ (อีกฝ่ายขอแล้ว)', connLost: 'หลุด', badCode: 'รหัสห้องไม่ถูกต้อง',
+    errServer: 'ติดต่อเซิร์ฟเวอร์จับคู่ไม่ได้ อินเทอร์เน็ตหรือไฟร์วอลล์อาจบล็อกอยู่ ลองใช้เครือข่ายอื่น เช่น เน็ตมือถือ', errNat: 'เชื่อมต่อกับเครื่องเพื่อนไม่สำเร็จใน 15 วินาที เครือข่ายอาจบล็อกการเชื่อมต่อตรง (WebRTC) ลองใช้เครือข่ายอื่น เช่น เน็ตมือถือ', errNoRoom: 'ไม่พบห้องนี้ ตรวจรหัสอีกครั้ง และให้เจ้าของห้องเปิดหน้าเกมค้างไว้', errFull: 'ห้องเต็มแล้ว (เล่นได้ 2 คน)', errHostLeft: 'เจ้าของห้องออกจากเกมแล้ว', errLost: 'เชื่อมต่อใหม่ไม่สำเร็จใน 60 วินาที ลองใช้เครือข่ายอื่น', errLib: 'โหลด PeerJS ไม่ได้ ตรวจอินเทอร์เน็ตแล้วรีเฟรช',
+    loadErr: 'โหลด Three.js ไม่ได้ ตรวจอินเทอร์เน็ตแล้วเปิดใหม่',
+    help: ['ลากรอบโต๊ะเพื่อเล็ง หรือแตะจุดที่ต้องการ ใช้ปุ่ม ◀ ▶ ปรับละเอียด', 'ดึงแถบพลังลงแล้วปล่อยเพื่อแทง ดันกลับขึ้นสุดแล้วปล่อยเพื่อยกเลิก', 'แตะบนภาพลูกขาวเพื่อเลือกสกรูและไซด์',
+      'มุม "หมุนอิสระ": ลากเพื่อหมุน ใช้สองนิ้วหรือล้อเมาส์ซูม แตะโต๊ะเพื่อเล็ง', 'เส้นขาว = ทางลูกขาว เหลือง = ลูกเป้า ฟ้า = ลูกขาวหลังชน', 'คีย์บอร์ด: ← → เล็ง (Shift ละเอียด), C เปลี่ยนกล้อง, Esc หยุดเกม',
+      'พูล: เก็บกลุ่มของตัวเองให้ครบ เลือกหลุม แล้วแทงลูก 8 ให้ลง', 'สนุกเกอร์: แดงสลับสี แล้วเก็บ เหลือง → ดำ คนที่แต้มมากกว่าชนะ'],
+  },
+  en: {
+    title: '3D Billiards', sub: '8-Ball Pool · Snooker', pool: '8-Ball Pool', snooker: 'Snooker', play: 'Play',
+    mode: 'Mode', opp: 'Opponent', two: '2 players', easy: 'Easy bot', medium: 'Medium bot', hard: 'Hard bot', practice: 'Practice',
+    settings: 'Settings', howto: 'How to play', back: 'Back', lang: 'Language', sound: 'Sound', on: 'On', off: 'Off',
+    guide: 'Aim guide', short: 'Short', gmed: 'Medium', long: 'Long', quality: 'Graphics', low: 'Low', high: 'High',
+    p1: 'Player 1', p2: 'Player 2', bot: 'Bot', you: 'You',
+    pause: 'Paused', resume: 'Resume', restart: 'Restart', menu: 'Main menu', concede: 'Concede', confirmConcede: 'Tap again to concede',
+    camTop: 'Top', camCue: 'Cue', camOrbit: 'Free', power: 'Pull', rerack: 'Re-rack',
+    center: 'Center', follow: 'Follow', draw: 'Draw', left: 'Left side', right: 'Right side', spin: 'Cue tip',
+    turn: "{0}'s turn", thinking: '{0} is thinking…', moving: 'Balls rolling…',
+    open: 'Open table', solid: 'Solids (1–7)', stripe: 'Stripes (9–15)', target: 'Ball on: {0}', any: 'any solid or stripe', breakShot: 'Break',
+    eight: '8 ball', callPocket: 'Tap a pocket for the 8 ball', inHand: 'Drag the cue ball to place it', inKitchen: 'Drag the cue ball behind the head string', inD: 'Drag the cue ball inside the D',
+    red: 'Red', yellow: 'Yellow', green: 'Green', brown: 'Brown', blue: 'Blue', pink: 'Pink', black: 'Black', colour: 'a colour',
+    pickColour: 'Nominate a colour', freeBall: 'Free ball: nominate any ball', brk: 'Break {0}', left_: 'Left {0}', diff: 'Diff {0}',
+    foul: 'Foul', cuePocketed: 'cue ball potted', cueOff: 'cue ball off table', noContact: 'no ball hit', wrongBall: 'wrong ball first', noRail: 'no pot and no cushion',
+    ballOff: 'ball off table', wrongPot: 'wrong ball potted', illegalBreak: 'illegal break', gotSolid: '{0} takes solids', gotStripe: '{0} takes stripes', pts: '+{0} to {1}',
+    eightBreakT: '8 ball potted on the break', illegalT: 'Illegal break', foulT: 'Foul — {0} chooses', chooser: '{0} chooses',
+    spot: 'Spot the 8 and continue', rebreak: 'Break again', accept: 'Play from here', rerackO: 'Re-rack', playO: 'Play', again: 'Opponent plays again', fbNote: 'Free ball if you play',
+    wins: '{0} wins!', winEight: '8 ball in the called pocket', loseEarly: '8 ball potted early', losePocket: '8 ball in the wrong pocket', loseFoul: '8 ball potted on a foul', loseOff: '8 ball off the table', conceded: 'Frame conceded',
+    respotBlack: 'Scores level: black re-spotted', shots: 'Shots', pots: 'Pots', fouls: 'Fouls', best: 'Best run', score: 'Score', playAgain: 'Play again',
+    online: 'Play online with a friend', yourName: 'Your name', createRoom: 'Create room', joinRoom: 'Join room', roomCode: '6-character room code', connecting: 'Connecting…', waitRoom: 'Waiting room', copyCode: 'Copy code', copyLink: 'Copy invite link', copied: 'Copied', readyOn: 'Ready', readyOff: 'Not ready', iAmReady: "I'm ready", notReady: 'Not ready yet', startMatch: 'Start game', waitingFriend: 'Waiting for your friend…', waitHost: 'Waiting for the host to start', hostTag: 'host', leaveRoom: 'Leave room', yourTurn: 'Your turn', timeout: 'out of time', chat: 'Chat', send: 'Send', reconnecting: 'Connection lost. Reconnecting, {0} s left', reconnected: 'Reconnected', oppGone: 'Your friend did not return', oppLeft: 'Your friend left the room', askRematch: 'Ask for a rematch', waitRematch: 'Waiting for the other player…', oppRematch: 'Accept rematch', connLost: 'offline', badCode: 'Invalid room code',
+    errServer: 'Cannot reach the matchmaking server. Your network or firewall may be blocking it. Try another network, such as mobile data.', errNat: "Could not connect to your friend's device within 15 seconds. Your network may block direct (WebRTC) connections. Try another network, such as mobile data.", errNoRoom: 'Room not found. Check the code and ask the host to keep the game open.', errFull: 'The room is full (2 players).', errHostLeft: 'The host left the game.', errLost: 'Could not reconnect within 60 seconds. Try another network.', errLib: 'Could not load PeerJS. Check your connection and reload.',
+    loadErr: 'Could not load Three.js. Check your connection and reload.',
+    help: ['Drag around the table to aim, or tap a spot. ◀ ▶ make fine adjustments.', 'Pull the power bar down and release to shoot. Push it back to zero to cancel.', 'Tap the cue ball picture to set follow, draw and side.',
+      'Free camera: drag to rotate, pinch or scroll to zoom, tap the table to aim.', 'White = cue path, yellow = object ball, blue = cue ball after contact.', 'Keyboard: ← → aim (Shift = fine), C camera, Esc pause.',
+      'Pool: clear your group, call a pocket, then pot the 8.', 'Snooker: alternate red and colour, then clear yellow → black. Higher score wins.'],
+  },
+};
+
+const App = (() => {
+  const $ = id => document.getElementById(id);
+  const settings = Object.assign({}, CONFIG.defaults);
+  try { Object.assign(settings, JSON.parse(localStorage.getItem('billiards3d') || '{}')); } catch (e) {}
+  const save = () => { try { localStorage.setItem('billiards3d', JSON.stringify(settings)); } catch (e) {} };
+  const setup = { mode: 'pool', opp: 'medium' };
+  const t = (k, ...a) => (TEXT[settings.lang][k] ?? k).replace(/\{(\d)\}/g, (_, i) => a[i]);
+
+  let game = null, table = null, token = 0;
+  let aim = 0, power = 0, tip = { x: 0, y: 0 };
+  let moving = false, events = [], heard = 0, moveTime = 0, acc = 0, strikeAnim = null;
+  let net = null;              // สถานะออนไลน์ฝั่งจอ { me, names, clock, turnNo, phase, rev }
+  let playback = null, waiting = false, aimSent = 0, aimLast = '', lastFailKey = null, lobbyView = null;
+  const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const myTurn = () => !!(net && game && game.turn === net.me && net.phase === 'aim');
+  let paused = false, botBusy = false, guideDirty = true, concedeArm = 0, overTimer = null, toastTimer = null, overReason = 'conceded';
+
+  const isBot = p => !net && !game.practice && ['easy', 'medium', 'hard'].includes(setup.opp) && p === 1;
+  const name = p => net ? net.names[p] : setup.opp === 'two' ? t(p ? 'p2' : 'p1') : game.practice ? t('practice') : p ? `${t('bot')} (${t(setup.opp)})` : t('you');
+  const humanTurn = () => game && (net ? myTurn() && !waiting && Online.connected : !isBot(game.turn));
+  const idle = () => game && !moving && !strikeAnim && !playback && (net || !paused) && !game.decision && game.winner === null;
+  const canAct = () => idle() && humanTurn() && !botBusy && !paused;
+
+  function screen(id) {
+    for (const el of document.querySelectorAll('.screen')) el.classList.toggle('show', el.id === id);
+    $('hud').classList.toggle('show', !!game && !['menu', 'online', 'lobby'].includes(id));
+  }
+  function applyLang() {
+    document.documentElement.lang = settings.lang;
+    document.querySelectorAll('[data-t]').forEach(el => el.textContent = t(el.dataset.t));
+    $('helpList').innerHTML = TEXT[settings.lang].help.map(s => `<li>${s}</li>`).join('');
+    document.querySelectorAll('[data-set]').forEach(el => el.classList.toggle('sel', String(settings[el.dataset.set]) === el.dataset.v));
+    document.querySelectorAll('[data-setup]').forEach(el => el.classList.toggle('sel', setup[el.dataset.setup] === el.dataset.v));
+    if (lobbyView) renderLobby();
+    if (lastFailKey) $('netMsg').textContent = t(lastFailKey);
+    updateHud();
+  }
+
+  // ---------- เริ่ม / จบเกม ----------
+  function reset() {
+    token++; clearTimeout(overTimer); clearTimeout(toastTimer);
+    moving = false; strikeAnim = null; events = []; heard = 0; acc = 0; paused = false; botBusy = false; power = 0; tip = { x: 0, y: 0 }; concedeArm = 0;
+    $('toast').classList.remove('show'); $('decision').classList.remove('show'); overReason = 'conceded';
+    setPowerUI(0); setTipUI();
+    playback = null; waiting = false; aimLast = ''; $('netOverlay').classList.remove('show');
+  }
+  function start() {
+    if (setup.opp === 'online') return openOnline();
+    net = null;
+    reset(); Sound.unlock(); Render.setMode('top');
+    table = Physics.buildTable(setup.mode);
+    game = setup.opp === 'practice' ? new PracticeGame(table, setup.mode) : setup.mode === 'pool' ? new PoolGame(table) : new SnookerGame(table);
+    Render.buildTable(table); Render.buildBalls(game.balls); Render.resetOrbit();
+    screen(null); nextTurn(); Render.updateCamera(game.balls[0], aim, 0);
+  }
+  function toMenu() {
+    if (net || lobbyView || Online.active) Online.leave();
+    net = null; lobbyView = null; document.body.classList.remove('isOnline');
+    reset(); game = null; demo(); screen('menu');
+  }
+  function demo() {
+    table = Physics.buildTable(setup.mode);
+    const balls = setup.mode === 'pool' ? Layout.rackPool(table) : Layout.rackSnooker(table);
+    Render.buildTable(table); Render.buildBalls(balls); Render.showCue(null); Render.showGuide(null);
+    Render.resetOrbit();
+  }
+
+  function nextTurn() {
+    if (!game) return;
+    power = 0; tip = { x: 0, y: 0 }; setPowerUI(0); setTipUI(); guideDirty = true; concedeArm = 0;
+    if (game.winner !== null) return gameOver();
+    if (game.decision) return showDecision();
+    autoAim(); updateHud();
+    if (isBot(game.turn)) botPlay(token);
+  }
+  function autoAim() {
+    const cue = game.balls[0];
+    if (game.mode === 'pool' && game.breaking) { aim = Math.atan2(-cue.y, table.a / 2 - cue.x); return; }
+    let best = Infinity;
+    for (const b of game.legalTargets()) {
+      const d = Math.hypot(b.x - cue.x, b.y - cue.y);
+      if (b.on && d < best) { best = d; aim = Math.atan2(b.y - cue.y, b.x - cue.x); }
+    }
+  }
+
+  // ---------- แทง ----------
+  function shoot(p) {
+    if (!idle() || !game.canShoot()) return false;
+    if (net) {
+      if (!myTurn() || waiting || !Online.connected) return false;
+      const cue = game.balls[0];
+      waiting = true; updateHud();
+      Online.send('shot', { turnNo: net.turnNo, angle: aim, power: p, tip: { x: tip.x, y: tip.y },
+        cue: game.ballInHand ? { x: cue.x, y: cue.y } : null, call: game.called, nom: game.nominated });
+      return true;
+    }
+    const speed = Physics.powerToSpeed(table.mode, p);
+    strikeAnim = { t: 0, pull: 0.02 + p * 0.22, speed, token };
+    updateHud();
+    return true;
+  }
+  function launch(speed) {
+    Physics.strike(table, game.balls[0], aim, speed, tip.x, tip.y);
+    Sound.play('cue', speed); Render.showCue(null); Render.showGuide(null); Render.showSelected(null);
+    events = []; heard = 0; moving = true; moveTime = 0; acc = 0; updateHud();
+  }
+  function release() {
+    if (!canAct()) return setPower(0);
+    if (power <= 0.03) return setPower(0);
+    if (!game.canShoot()) { toast(t(game.needsCall() ? 'callPocket' : 'pickColour')); return setPower(0); }
+    shoot(power);
+  }
+  function finishShot() {
+    moving = false; Physics.settle(game.balls); power = 0; setPowerUI(0);
+    const shooter = game.turn, wasBlack = game.respottedBlack;
+    const res = game.resolve(events);
+    const msg = [];
+    if (res.foul) msg.push(`${t('foul')}: ${t(res.foul)}`);
+    if (res.penalty) msg.push(t('pts', res.penalty, name(1 - shooter)));
+    for (const m of res.messages) {
+      if (m === 'gotSolid' || m === 'gotStripe') msg.push(t(m, name(shooter)));
+      else if (m !== 'eightOnBreak') overReason = m;
+    }
+    if (game.respottedBlack && !wasBlack) msg.push(t('respotBlack'));
+    if (msg.length) toast(msg.join(' · '), res.foul ? 3200 : 2200);
+    Render.sync(game.balls, 0);
+    nextTurn();
+  }
+
+  // ---------- บอท ----------
+  const sleep = async (ms, tk) => { let left = ms; while (left > 0 || paused) { await new Promise(r => setTimeout(r, 40)); if (tk !== token) throw 'stale'; if (!paused) left -= 40; } };
+  async function botPlay(tk) {
+    botBusy = true; updateHud();
+    const level = setup.opp;
+    try {
+      await sleep(CONFIG.bot[level].delay, tk);
+      const shot = await Bot.choose(game, level);
+      await sleep(0, tk);
+      if (shot.cuePos && game.ballInHand) Layout.place(game.balls[0], shot.cuePos);
+      if (game.needsNomination && game.needsNomination()) game.nominate(shot.nominate);
+      if (game.needsCall && game.needsCall()) game.called = shot.pocket;
+      tip = { x: shot.tipX || 0, y: shot.tipY || 0 }; setTipUI();
+      const from = aim; let diff = Math.atan2(Math.sin(shot.angle - from), Math.cos(shot.angle - from));
+      const frames = 18;
+      for (let i = 1; i <= frames; i++) { const k = i / frames; aim = from + diff * k * k * (3 - 2 * k); guideDirty = true; updateHud(); await sleep(40, tk); }
+      await sleep(CONFIG.bot.aimShowMs * 0.5, tk);
+      for (let i = 1; i <= 10; i++) { setPower(shot.power * i / 10); await sleep(40, tk); }
+      await sleep(CONFIG.bot.aimShowMs * 0.3, tk);
+      aim = shot.angle; botBusy = false;
+      shoot(shot.power);
+    } catch (e) { if (e !== 'stale') { console.error(e); botBusy = false; } }
+  }
+
+  // ---------- กล่องตัดสินใจ / จบเกม ----------
+  function showDecision() {
+    updateHud(); Render.showCue(null); Render.showGuide(null);
+    const d = game.decision;
+    $('decision').classList.remove('show');
+    if (net && d.player !== net.me) return;
+    if (isBot(d.player)) {
+      botBusy = true;
+      const tk = token;
+      sleep(1400, tk).then(() => {
+        const o = Bot.decide(game, setup.opp);
+        toast(`${name(d.player)}: ${t(optionKey(o))}`);
+        botBusy = false; decide(o);
+      }).catch(e => { if (e !== 'stale') console.error(e); });
+      return;
+    }
+    $('dTitle').textContent = d.type === 'foul' ? t('foulT', name(d.player)) : t(d.type === 'eightOnBreak' ? 'eightBreakT' : 'illegalT');
+    $('dSub').textContent = d.type === 'foul' ? (d.freeBall ? t('fbNote') : '') : t('chooser', name(d.player));
+    $('dButtons').innerHTML = '';
+    for (const o of d.options) {
+      const b = document.createElement('button'); b.textContent = t(optionKey(o));
+      b.onclick = () => { $('decision').classList.remove('show'); decide(o); };
+      $('dButtons').appendChild(b);
+    }
+    $('decision').classList.add('show');
+  }
+  const optionKey = o => ({ spot: 'spot', rebreak: 'rebreak', accept: 'accept', rerack: 'rerackO', play: 'playO', again: 'again' })[o];
+  function decide(o) {
+    if (net) return Online.send('decision', { turnNo: net.turnNo, option: o });
+    const before = game.balls;
+    game.decide(o);
+    if (game.balls !== before) Render.buildBalls(game.balls);
+    nextTurn();
+  }
+  function gameOver() {
+    updateHud(); Render.showCue(null); Render.showGuide(null); Render.showPockets(false);
+    const tk = token;
+    overTimer = setTimeout(() => {
+      if (tk !== token) return;
+      $('oTitle').textContent = t('wins', name(game.winner));
+      $('oReason').textContent = game.mode === 'snooker' ? `${game.scores[0]} – ${game.scores[1]}` : t(overReason);
+      const rows = [['shots', 'shots'], ['pots', 'pots'], ['fouls', 'fouls'], ['best', 'best']];
+      $('oStats').innerHTML = `<tr><th></th><th>${esc(name(0))}</th><th>${esc(name(1))}</th></tr>` +
+        rows.map(([k, f]) => `<tr><td>${t(k)}</td><td>${game.stats[0][f]}</td><td>${game.stats[1][f]}</td></tr>`).join('');
+      $('againBtn').textContent = t(net ? 'askRematch' : 'playAgain'); $('againBtn').disabled = false;
+      $('againBtn').dataset.t = net ? '' : 'playAgain';
+      if (net && net.votes) rematchButton(net.votes);
+      screen('over');
+    }, 1300);
+  }
+
+  // ---------- HUD ----------
+  function ballDot(b) {
+    if (game.mode === 'snooker') return `<i style="background:${CONFIG.snookerColors[b.kind]}"></i>`;
+    const c = CONFIG.poolColors[b.num > 8 ? b.num - 8 : b.num];
+    return `<i style="background:${b.num > 8 ? `linear-gradient(#eee 22%,${c} 22% 78%,#eee 78%)` : c}"><b>${b.num}</b></i>`;
+  }
+  function updateHud() {
+    if (!game) return;
+    const snooker = game.mode === 'snooker', practice = !!game.practice;
+    for (let p = 0; p < 2; p++) {
+      const el = $('card' + p);
+      el.style.display = practice && p ? 'none' : '';
+      el.classList.toggle('active', game.turn === p && game.winner === null);
+      let info = '';
+      if (!practice && snooker) info = `<span class="score">${game.scores[p]}</span>`;
+      else if (!practice) {
+        const g = game.groups[p];
+        info = g ? `<span class="dots">${game.remaining(g).map(ballDot).join('') || ballDot({ num: 8 })}</span>` : `<span class="muted">${t('open')}</span>`;
+      }
+      el.innerHTML = `<div class="who">${esc(name(p))}${net && p === net.me ? ' •' : ''}</div>${info}`;
+    }
+    let status = botBusy ? t('thinking', name(game.turn)) : moving ? t('moving') : t('turn', name(game.turn));
+    if (practice && !moving) status = t('practice');
+    if (net) status = playback ? t('moving') : game.winner !== null ? '' : myTurn() || (game.decision && game.decision.player === net.me) ? t('yourTurn') : t('turn', name(game.decision ? game.decision.player : game.turn));
+    $('status').classList.toggle('mine', !!(net && !playback && (game.decision ? game.decision.player === net.me : game.turn === net.me)));
+    let on = '', hint = '';
+    if (!practice) {
+      if (snooker) {
+        const key = game.freeBall && game.nominated === null ? null : game.phase === 'red' ? (game.freeBall ? game.balls[game.nominated].kind : 'red')
+          : game.nominated !== null ? game.balls[game.nominated].kind : game.phase === 'color' ? 'colour' : COLOR_NAMES[game.next];
+        on = t('target', key ? t(key) : '?');
+        on += ` · ${t('brk', game.breakPts)} · ${t('left_', game.remainingPoints())} · ${t('diff', Math.abs(game.scores[0] - game.scores[1]))}`;
+      } else {
+        const g = game.groups[game.turn];
+        on = t('target', game.breaking ? t('breakShot') : game.onEight() ? t('eight') : g ? t(g) : t('any'));
+      }
+    }
+    if (canAct()) {
+      if (game.needsNomination()) hint = game.nominated === null ? t(game.freeBall ? 'freeBall' : 'pickColour') : '';
+      if (game.needsCall() && game.called === null) hint = t('callPocket');
+      else if (game.ballInHand && !hint) hint = t(game.ballInHand === 'D' ? 'inD' : game.ballInHand === 'kitchen' ? 'inKitchen' : 'inHand');
+    }
+    $('status').textContent = status; $('ballOn').textContent = on; $('hint').textContent = hint;
+    $('hint').style.display = hint ? '' : 'none';
+    $('concedeBtn').style.display = snooker && !practice ? '' : 'none';
+    $('rerackBtn').style.display = practice ? '' : 'none';
+    if (net) $('concedeBtn').style.display = 'none';
+    $('camBtn').textContent = '🎥 ' + t({ top: 'camTop', cue: 'camCue', orbit: 'camOrbit' }[Render.camMode]);
+    $('controls').classList.toggle('locked', !canAct());
+
+    const pick = $('picker');
+    const show = canAct() && game.needsNomination();
+    pick.style.display = show ? '' : 'none';
+    if (show) {
+      const seen = new Set(), items = [];
+      for (const b of game.balls) if (game.canNominate(b) && !seen.has(b.kind)) { seen.add(b.kind); items.push(b); }
+      pick.innerHTML = items.map(b => `<button data-id="${b.id}" class="${game.nominated !== null && game.balls[game.nominated].kind === b.kind ? 'sel' : ''}" style="background:${CONFIG.snookerColors[b.kind]}" title="${t(b.kind)}">${b.value}</button>`).join('');
+      pick.querySelectorAll('button').forEach(el => el.onclick = () => { if (!canAct()) return; game.nominate(+el.dataset.id); autoAimNominated(); });
+    }
+  }
+  function autoAimNominated() {
+    const b = game.balls[game.nominated], cue = game.balls[0];
+    if (b) aim = Math.atan2(b.y - cue.y, b.x - cue.x);
+    guideDirty = true; updateHud();
+  }
+  function toast(msg, ms = 2200) {
+    const el = $('toast'); el.textContent = msg; el.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+  }
+  function setPower(p) { power = p; setPowerUI(p); guideDirty = true; }
+  function setPowerUI(p) { $('powerFill').style.height = p * 100 + '%'; $('powerKnob').style.top = p * 85 + '%'; $('powerText').textContent = p > 0.001 ? Math.round(p * 100) + '%' : ''; }
+  function setTip(x, y) {
+    const m = CONFIG.shot.maxTip, len = Math.hypot(x, y);
+    if (len > m) { x *= m / len; y *= m / len; }
+    tip = { x, y }; setTipUI(); guideDirty = true;
+  }
+  function setTipUI() {
+    for (const id of ['tipDot', 'tipMini']) { $(id).style.left = 50 + tip.x / 0.8 * 50 + '%'; $(id).style.top = 50 - tip.y / 0.8 * 50 + '%'; }
+  }
+
+  // ---------- เส้นนำทาง: จำลองด้วยฟิสิกส์จริง ----------
+  function computeGuide() {
+    const len = CONFIG.guide[settings.guide];
+    if (!len) return null;
+    const balls = game.balls.map(b => Object.assign({}, b)), cue = balls[0];
+    const from = { x: cue.x, y: cue.y };
+    Physics.strike(table, cue, aim, Physics.powerToSpeed(table.mode, power > 0.03 ? power : 0.45), tip.x, tip.y);
+    const ev = [], dt = 1 / 240;
+    let i = 0;
+    while (!ev.length && i++ < 1200 && Physics.isMoving(balls)) Physics.step(table, balls, ev, dt);
+    const info = { from, hit: { x: cue.x, y: cue.y } };
+    const e = ev[0];
+    if (!e) return info;
+    const line = (vx, vy, l) => { const v = Math.hypot(vx, vy); return v < 0.02 ? null : { dx: vx / v * l, dy: vy / v * l }; };
+    if (e.type === 'ball') {
+      const o = balls.find(b => b.id === (e.a === 0 ? e.b : e.a));
+      const d = line(o.vx, o.vy, len);
+      if (d) info.obj = Object.assign({ x: o.x, y: o.y }, d);
+    }
+    if (e.type === 'ball' || e.type === 'cushion') {
+      for (let k = 0; k < 60 && cue.on; k++) Physics.step(table, balls, ev, dt);
+      info.cue = line(cue.x - info.hit.x, cue.y - info.hit.y, len * 0.6);
+    }
+    return info;
+  }
+
+  // ---------- API สำหรับ input ----------
+  const api = {
+    canAct, release, setTip: (x, y) => { if (canAct()) setTip(x, y); }, setPower: p => { if (canAct() || p === 0) setPower(p); },
+    canGrabCue: w => !!(w && canAct() && game.ballInHand && Math.hypot(w.x - game.balls[0].x, w.y - game.balls[0].y) < Math.max(0.09, table.R * 3)),
+    moveCue: w => {
+      if (!w || !canAct() || !game.ballInHand) return;
+      const cue = game.balls[0];
+      if (Layout.legalPlacement(table, game.balls, game.ballInHand, w.x, w.y, cue)) { cue.x = w.x; cue.y = w.y; guideDirty = true; }
+    },
+    rotateAim: d => { if (canAct()) { aim += d; guideDirty = true; } },
+    rotateAround: (a, b) => {
+      const c = game && game.balls[0]; if (!c) return;
+      const d = Math.atan2(b.y - c.y, b.x - c.x) - Math.atan2(a.y - c.y, a.x - c.x);
+      api.rotateAim(Math.atan2(Math.sin(d), Math.cos(d)));
+    },
+    tap: w => {
+      if (!w || !canAct()) return;
+      if (game.needsCall()) {
+        const i = table.pockets.findIndex(k => Math.hypot(w.x - k.x, w.y - k.y) < 0.14);
+        if (i >= 0) { game.called = i; updateHud(); return; }
+      }
+      const cue = game.balls[0];
+      const ball = game.balls.find(b => b.on && b.id && Math.hypot(w.x - b.x, w.y - b.y) < table.R * 1.7);
+      if (ball && game.needsNomination() && game.canNominate(ball)) { game.nominate(ball.id); return autoAimNominated(); }
+      if (Math.hypot(w.x - cue.x, w.y - cue.y) > table.R) { aim = Math.atan2(w.y - cue.y, w.x - cue.x); guideDirty = true; }
+    },
+    togglePause: () => {
+      if (!game || game.winner !== null) return;
+      paused = !paused; screen(paused ? 'pause' : null);
+      $('restartBtn').style.display = net ? 'none' : '';
+      $('decision').classList.toggle('show', !paused && !!game.decision && (net ? game.decision.player === net.me : !isBot(game.decision.player)));
+      concedeArm = 0; $('pConcede').textContent = t('concede'); $('pConcede').style.display = game.practice ? 'none' : '';
+    },
+    nextCamera: () => {
+      if (!game) return;
+      Render.setMode({ top: 'cue', cue: 'orbit', orbit: 'top' }[Render.camMode]);
+      updateHud();
+    },
+  };
+  function concede(btn) {
+    if (!game || game.winner !== null || game.practice || (!net && (moving || strikeAnim))) return;
+    if (Date.now() - concedeArm > 3000) { concedeArm = Date.now(); btn.textContent = t('confirmConcede'); setTimeout(() => btn.textContent = t('concede'), 3000); return; }
+    if (net) { paused = false; screen(null); return Online.send('concede', {}); }
+    token++; botBusy = false; paused = false; game.decision = null; $('decision').classList.remove('show');
+    if (setup.opp !== 'two') game.winner = 1; else game.concede();
+    overReason = 'conceded'; screen(null); gameOver();
+  }
+
+  // ---------- ออนไลน์: หน้าจอ ----------
+  const myName = () => Net.cleanText($('nameIn').value, CONFIG.net.nameMax) || t('p1');
+  function openOnline(code) {
+    if (typeof Peer === 'undefined') { lastFailKey = 'errLib'; } else lastFailKey = null;
+    $('netMsg').textContent = lastFailKey ? t(lastFailKey) : '';
+    if (code) $('codeIn').value = code;
+    try { $('nameIn').value = $('nameIn').value || localStorage.getItem('bld3d-name') || ''; } catch (e) {}
+    setBusy(false); screen('online');
+  }
+  const setBusy = v => { $('createBtn').disabled = $('joinBtn').disabled = v; };
+  function connecting() { lastFailKey = null; $('netMsg').textContent = t('connecting'); setBusy(true); try { localStorage.setItem('bld3d-name', $('nameIn').value); } catch (e) {} }
+  function createRoom() { if (typeof Peer === 'undefined') return; Sound.unlock(); connecting(); Online.host(myName(), setup.mode); }
+  function joinRoom() {
+    const code = Net.cleanCode($('codeIn').value);
+    if (typeof Peer === 'undefined') return;
+    if (!Net.validCode(code)) { $('netMsg').textContent = t('badCode'); return; }
+    Sound.unlock(); const who = Net.cleanText($('nameIn').value, CONFIG.net.nameMax) || t('p2'); connecting(); Online.join(code, who);
+  }
+  function renderLobby() {
+    const v = lobbyView;
+    $('lobbyCode').textContent = v.code;
+    $('lobbyMode').textContent = t(v.mode);
+    const list = $('lobbyPlayers'); list.textContent = '';
+    for (let i = 0; i < 2; i++) {
+      const row = document.createElement('div'), who = document.createElement('span'), st = document.createElement('b');
+      who.textContent = v.names[i] ? v.names[i] + (i === 0 ? ` (${t('hostTag')})` : '') : t('waitingFriend');
+      st.textContent = v.names[i] ? t(v.ready[i] ? 'readyOn' : 'readyOff') : '';
+      st.className = v.ready[i] ? 'ok' : '';
+      row.append(who, st); list.append(row);
+    }
+    $('readyBtn').style.display = v.role === 'guest' ? '' : 'none';
+    $('readyBtn').textContent = t(v.ready[1] ? 'notReady' : 'iAmReady');
+    $('matchBtn').style.display = v.role === 'host' ? '' : 'none';
+    $('matchBtn').disabled = !(v.names[1] && v.ready[1]);
+    $('lobbyNote').textContent = v.role === 'guest' && v.ready[1] ? t('waitHost') : '';
+  }
+  function copy(text) {
+    const done = () => toast(t('copied'));
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => window.prompt('', text)); else window.prompt('', text);
+  }
+  const inviteLink = () => { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', lobbyView.code); return u.href; };
+  function rematchButton(votes) {
+    const me = net.me;
+    $('againBtn').textContent = t(votes[me] ? 'waitRematch' : votes[1 - me] ? 'oppRematch' : 'askRematch');
+    $('againBtn').disabled = !!votes[me];
+  }
+  function chatLine(from, text) {
+    const line = document.createElement('div'), who = document.createElement('b'), body = document.createElement('span');
+    who.textContent = (net ? net.names[from] : lobbyView ? lobbyView.names[from] : '') + ': ';
+    body.textContent = text;
+    line.append(who, body);
+    const log = $('chatLog'); log.append(line);
+    while (log.children.length > 30) log.firstChild.remove();
+    log.scrollTop = log.scrollHeight;
+    if (!$('chatPanel').classList.contains('show') && net && from !== net.me) { $('chatBtn').classList.add('unread'); toast(`${net.names[from]}: ${text}`, 2600); }
+    Sound.play('ball', 0.6);
+  }
+
+  // ---------- ออนไลน์: รับสถานะจาก host ----------
+  function beginOnline(st, v) {
+    reset(); lobbyView = null; document.body.classList.add('isOnline');
+    table = Physics.buildTable(st.mode);
+    game = st.mode === 'pool' ? new PoolGame(table) : new SnookerGame(table);
+    net = { me: v.me, names: v.names.map((n, i) => n || t(i ? 'p2' : 'p1')), clock: st.clock, turnNo: -1, phase: st.phase, rev: -1, votes: null };
+    Render.setMode('top'); Render.buildTable(table);
+    Sync.apply(game, st.snap);
+    Render.buildBalls(game.balls); Render.resetOrbit();
+    screen(null); applySnapshot(st);
+    Render.updateCamera(game.balls[0], aim, 0);
+  }
+  function applySnapshot(st) {
+    if (!net || st.rev < net.rev) return;
+    const newTurn = st.turnNo !== net.turnNo;
+    net.rev = st.rev; net.turnNo = st.turnNo; net.phase = st.phase; net.clock = st.clock;
+    playback = null; strikeAnim = null; waiting = false;
+    const keep = !newTurn && game.turn === net.me && game.ballInHand ? { x: game.balls[0].x, y: game.balls[0].y, nom: game.nominated, call: game.called } : null;
+    Sync.apply(game, st.snap);
+    if (keep) { Object.assign(game.balls[0], { x: keep.x, y: keep.y }); game.nominated = keep.nom; game.called = keep.call; }
+    overReason = st.reason || 'conceded';
+    Render.sync(game.balls, 0);
+    if (st.info) announce(st.info);
+    guideDirty = true; concedeArm = 0;
+    if (newTurn) { power = 0; setPowerUI(0); tip = { x: 0, y: 0 }; setTipUI(); }
+    if (game.winner !== null) { if (newTurn || !$('over').classList.contains('show')) gameOver(); paused = false; }
+    else {
+      net.votes = null;
+      if (game.decision) showDecision(); else { $('decision').classList.remove('show'); if (newTurn) autoAim(); }
+      updateHud();
+    }
+  }
+  function announce(info) {
+    const msg = [];
+    if (info.foul) msg.push(`${t('foul')}: ${t(info.foul)}`);
+    if (info.penalty) msg.push(t('pts', info.penalty, name(1 - info.shooter)));
+    for (const m of info.messages || []) if (m === 'gotSolid' || m === 'gotStripe') msg.push(t(m, name(info.shooter)));
+    if (msg.length) toast(msg.join(' · '), 3000);
+  }
+  function playShot(m) {
+    if (!net || m.rev <= net.rev) return;
+    net.rev = m.rev; net.phase = 'anim'; net.turnNo = m.state.turnNo; waiting = false;
+    Sync.apply(game, m.before);
+    $('decision').classList.remove('show');
+    aim = m.angle; tip = { x: m.tip.x, y: m.tip.y }; setTipUI(); setPower(m.power);
+    const view = game.balls.map(b => Object.assign({}, b));
+    Render.sync(view, 0); Render.showGuide(null); Render.showSelected(null);
+    playback = { m, view, t: -0.14, frame: 0, ev: 0, from: view.map(b => [b.x, b.y]) };
+    updateHud();
+  }
+  function stepPlayback(dt) {
+    const P = playback, { track } = P.m, view = P.view, cue = view[0];
+    const starting = P.t < 0;
+    P.t += dt;
+    if (P.t < 0) {
+      const k = 1 + P.t / 0.14;
+      Render.showCue({ x: cue.x, y: cue.y, angle: P.m.angle, tipX: P.m.tip.x, tipY: P.m.tip.y, pull: (0.02 + P.m.power * 0.22) * (1 - k * k) - 0.008 * k });
+      return;
+    }
+    if (starting) { Sound.play('cue', P.m.speed); Render.showCue(null); setPower(0); }
+    const f = P.t / track.dt, whole = Math.min(track.frames.length, Math.floor(f));
+    const set = (frame, k) => {
+      for (let i = 0; i < frame.length; i += 3) {
+        const id = frame[i], x = frame[i + 1] / 1e4, y = frame[i + 2] / 1e4, b = view[id];
+        if (!b) continue;
+        const a = P.from[id];
+        b.x = a[0] + (x - a[0]) * k; b.y = a[1] + (y - a[1]) * k;
+        if (k === 1) P.from[id] = [x, y];
+      }
+    };
+    const prev = view.map(b => [b.x, b.y]);
+    while (P.frame < whole) set(track.frames[P.frame++], 1);
+    if (P.frame < track.frames.length) set(track.frames[P.frame], Math.min(1, f - P.frame));
+    while (P.ev < track.events.length && track.events[P.ev][0] <= f) {
+      const [, type, a, pocket, speed] = track.events[P.ev++];
+      if (type === 'ball' || type === 'cushion') Sound.play(type, speed / 100);
+      else if (view[a]) { view[a].on = false; if (type === 'pocket') { Sound.play('pocket', speed / 100); Render.dropBall(a, pocket); } }
+    }
+    if (dt > 0) {
+      view.forEach((b, i) => { b.wx = -(b.y - prev[i][1]) / dt / table.R; b.wy = (b.x - prev[i][0]) / dt / table.R; });
+      Render.roll(view, dt);
+    }
+    Render.sync(view, dt);
+    if (P.t >= track.duration) {
+      const st = P.m.state;
+      playback = null; setPower(0);
+      Sync.apply(game, st.snap); Render.sync(game.balls, 0);
+      if (st.info) announce(st.info);
+      overReason = st.reason || 'conceded';
+      if (game.winner !== null) { net.phase = 'over'; gameOver(); } else updateHud();   // รอ 'state' จาก host ก่อนเริ่มตาใหม่
+    }
+  }
+  function remoteAim(d) {
+    if (!net || !game || playback || game.turn === net.me || game.winner !== null) return;
+    const n = v => typeof v === 'number' && Number.isFinite(v);
+    if (![d.angle, d.power, d.tx, d.ty, d.cx, d.cy].every(n) || d.turnNo !== net.turnNo) return;
+    aim = d.angle; power = Math.max(0, Math.min(1, d.power)); tip = { x: Math.max(-0.5, Math.min(0.5, d.tx)), y: Math.max(-0.5, Math.min(0.5, d.ty)) };
+    const cue = game.balls[0];
+    if (game.ballInHand && Math.abs(d.cx) < table.a && Math.abs(d.cy) < table.b) { cue.x = d.cx; cue.y = d.cy; }
+    if (Number.isInteger(d.call) && d.call >= 0 && d.call < 6) game.called = d.call;
+    if (Number.isInteger(d.nom) && game.balls[d.nom]) game.nominated = d.nom;
+    setPowerUI(power); setTipUI();
+  }
+  function sendAim(now) {
+    if (!canAct() || now - aimSent < 1000 / CONFIG.net.aimHz) return;
+    const cue = game.balls[0];
+    const d = { turnNo: net.turnNo, angle: aim, power, tx: tip.x, ty: tip.y, cx: cue.x, cy: cue.y, call: game.called ?? null, nom: game.nominated ?? null };
+    const key = JSON.stringify(d);
+    if (key === aimLast) return;
+    aimLast = key; aimSent = now; Online.aim(d);
+  }
+  function netHud(dt) {
+    const up = Online.connected;
+    if (up && (net.phase === 'aim' || net.phase === 'decide')) net.clock = Math.max(0, net.clock - dt);
+    const el = $('clock');
+    el.textContent = net.phase === 'aim' || net.phase === 'decide' ? Math.ceil(net.clock) : '';
+    el.classList.toggle('low', net.clock <= 10);
+    const ping = Online.ping;
+    $('ping').textContent = up ? `● ${ping === null ? '…' : ping + ' ms'}` : `● ${t('connLost')}`;
+    $('ping').classList.toggle('bad', !up);
+  }
+  const onlineUi = {
+    lobby: v => {
+      const was = net; net = null; document.body.classList.add('isOnline');
+      if (was || game) { reset(); game = null; setup.mode = v.mode; demo(); }
+      else if (setup.mode !== v.mode) { setup.mode = v.mode; demo(); }
+      setup.opp = 'online'; lobbyView = v; applyLang(); renderLobby(); screen('lobby');
+    },
+    sync: v => { if (net) net.names = v.names; updateHud(); },
+    begin: beginOnline, shot: playShot, state: applySnapshot, aim: remoteAim, chat: chatLine,
+    rematch: votes => { if (!net) return; net.votes = [!!votes[0], !!votes[1]]; rematchButton(net.votes); },
+    waiting: left => {
+      $('netOverlay').classList.toggle('show', left !== null);
+      if (left !== null) $('netText').textContent = t('reconnecting', Math.max(0, left));
+    },
+    toast: key => toast(t(key), 3500),
+    netFail: key => {
+      net = null; lobbyView = null; document.body.classList.remove('isOnline');
+      reset(); game = null; demo();
+      openOnline(); lastFailKey = key; $('netMsg').textContent = t(key);
+    },
+  };
+  function initOnline() {
+    Online.init(onlineUi);
+    $('createBtn').onclick = createRoom; $('joinBtn').onclick = joinRoom;
+    $('onlineBack').onclick = toMenu; $('leaveBtn').onclick = toMenu; $('netLeave').onclick = toMenu;
+    $('readyBtn').onclick = () => Online.ready(!lobbyView.ready[1]);
+    $('matchBtn').onclick = () => Online.startGame();
+    $('copyCodeBtn').onclick = () => copy(lobbyView.code);
+    $('copyLinkBtn').onclick = () => copy(inviteLink());
+    $('codeIn').oninput = e => e.target.value = Net.cleanCode(e.target.value);
+    $('codeIn').onkeydown = e => { if (e.key === 'Enter') joinRoom(); };
+    $('chatBtn').onclick = () => { $('chatPanel').classList.toggle('show'); $('chatBtn').classList.remove('unread'); };
+    const say = () => { if (Online.chat($('chatIn').value)) $('chatIn').value = ''; };
+    $('chatSend').onclick = say;
+    $('chatIn').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') say(); };
+    for (const em of CONFIG.net.emojis) {
+      const b = document.createElement('button'); b.textContent = em; b.onclick = () => Online.chat(em); $('emojiRow').appendChild(b);
+    }
+  }
+  // เปิดจากลิงก์เชิญ หรือรีเฟรชกลับเข้าห้องเดิม
+  function fromUrl() {
+    const code = Net.cleanCode(new URLSearchParams(location.search).get('room'));
+    if (!code) return;
+    setup.opp = 'online'; applyLang(); openOnline(code);
+    const saved = Online.saved();
+    if (saved && saved.code === code && typeof Peer !== 'undefined') { $('nameIn').value = saved.name; connecting(); Online.join(code, saved.name); }
+  }
+
+  // ---------- ลูปหลัก ----------
+  let lastT = 0, menuSpin = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - lastT) / 1000 || 0.016); lastT = now;
+    if (!game) {
+      Render.orbit(-dt * 12, 0);
+      Render.setMode('orbit'); Render.updateCamera({ x: 0, y: 0 }, 0, dt); Render.draw();
+      return;
+    }
+    const balls = game.balls, cue = balls[0];
+    if (net) {
+      netHud(dt);
+      if (playback && Online.connected) stepPlayback(dt);
+      else if (!playback) { Render.sync(game.balls, dt); sendAim(now); }
+    } else if (!paused) {
+      if (strikeAnim) {
+        strikeAnim.t += dt / 0.14;
+        const k = strikeAnim.t;
+        Render.showCue({ x: cue.x, y: cue.y, angle: aim, tipX: tip.x, tipY: tip.y, pull: strikeAnim.pull * Math.max(0, 1 - k * k) - 0.008 * Math.min(1, k) });
+        if (k >= 1) { const s = strikeAnim.speed; strikeAnim = null; launch(s); }
+      }
+      if (moving) {
+        acc += dt;
+        while (acc >= Physics.DT && moving) {
+          Physics.step(table, balls, events); acc -= Physics.DT; moveTime += Physics.DT;
+          Render.roll(balls, Physics.DT);
+          for (; heard < events.length; heard++) {
+            const e = events[heard];
+            if (e.type === 'ball') Sound.play('ball', e.speed);
+            else if (e.type === 'cushion') Sound.play('cushion', e.speed);
+            else if (e.type === 'pocket') { Sound.play('pocket', e.speed); Render.dropBall(e.a, e.pocket); }
+          }
+          if (!Physics.isMoving(balls) || moveTime > CONFIG.physics.maxShotSeconds) { Render.sync(balls, dt); finishShot(); }
+        }
+      }
+      Render.sync(game.balls, dt);
+    }
+    const c = playback ? playback.view[0] : game.balls[0];
+    if (idle() && c.on) {
+      Render.showCue({ x: c.x, y: c.y, angle: aim, tipX: tip.x, tipY: tip.y, pull: 0.015 + power * 0.22 });
+      if (guideDirty) { Render.showGuide(computeGuide()); guideDirty = false; }
+      Render.showPockets(game.needsCall(), game.called);
+      Render.showSelected(game.needsNomination && game.needsNomination() && game.nominated !== null ? game.balls[game.nominated] : null);
+    } else if (net && !playback && net.phase === 'aim' && game.winner === null && c.on) {
+      // ไม้คิวของเพื่อน
+      Render.showCue({ x: c.x, y: c.y, angle: aim, tipX: tip.x, tipY: tip.y, pull: 0.015 + power * 0.22 });
+      Render.showGuide(null); guideDirty = true;
+      Render.showPockets(game.needsCall(), game.called);
+      Render.showSelected(game.needsNomination() && game.nominated !== null ? game.balls[game.nominated] : null);
+    } else {
+      if (!strikeAnim && !(playback && playback.t < 0)) Render.showCue(null);
+      Render.showGuide(null); guideDirty = true;
+      Render.showPockets(!!(game.needsCall && !game.decision && game.winner === null && game.called !== null), game.called);
+    }
+    Render.updateCamera(c.on ? c : { x: 0, y: 0 }, aim, dt);
+    Render.draw();
+  }
+
+  function boot() {
+    Render.init($('view')); Render.setQuality(settings.quality); Sound.setEnabled(settings.sound);
+    Input.init(api);
+    document.querySelectorAll('[data-go]').forEach(el => el.onclick = () => { Sound.unlock(); screen(el.dataset.go === 'back' ? (game ? 'pause' : lobbyView ? 'lobby' : 'menu') : el.dataset.go); });
+    document.querySelectorAll('[data-setup]').forEach(el => el.onclick = () => {
+      const changed = el.dataset.setup === 'mode' && setup.mode !== el.dataset.v;
+      setup[el.dataset.setup] = el.dataset.v; applyLang(); if (changed && !game) demo();
+    });
+    document.querySelectorAll('[data-set]').forEach(el => el.onclick = () => {
+      const k = el.dataset.set, v = el.dataset.v;
+      settings[k] = k === 'sound' ? v === 'true' : v; save();
+      if (k === 'sound') Sound.setEnabled(settings.sound);
+      if (k === 'quality') { Render.setQuality(v); if (game) { Render.buildBalls(game.balls); } else demo(); }
+      guideDirty = true; applyLang();
+    });
+    $('startBtn').onclick = start;
+    $('pauseBtn').onclick = api.togglePause; $('resumeBtn').onclick = api.togglePause;
+    $('restartBtn').onclick = start; $('againBtn').onclick = () => net ? Online.rematch() : start();
+    $('menuBtn').onclick = toMenu; $('overMenuBtn').onclick = toMenu;
+    $('camBtn').onclick = api.nextCamera;
+    $('rerackBtn').onclick = start;
+    $('concedeBtn').onclick = e => concede(e.currentTarget);
+    $('pConcede').onclick = e => concede(e.currentTarget);
+    $('spinBtn').onclick = () => $('spinPanel').classList.toggle('show');
+    $('spinClose').onclick = () => $('spinPanel').classList.remove('show');
+    document.querySelectorAll('[data-tip]').forEach(el => el.onclick = () => { const [x, y] = el.dataset.tip.split(',').map(Number); api.setTip(x, y); });
+    initOnline(); applyLang(); demo(); Render.setMode('orbit'); screen('menu'); fromUrl();
+    requestAnimationFrame(frame);
+    window.__billiards = { online: Online, start, toMenu, setup, settings, get game() { return game; }, get state() { return { aim, power, moving, paused, botBusy, net, playing: !!playback, waiting }; }, shoot: p => shoot(p), setAim: a => { aim = a; guideDirty = true; }, api };
+  }
+  return { boot };
+})();
+
+App.boot();
+document.getElementById('loadErr').style.display = 'none';
+</script>
+</body>
+</html>
