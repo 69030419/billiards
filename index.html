@@ -110,6 +110,11 @@
   @media (max-height:500px) { #preview { height:130px; } #shopGrid { max-height:190px; overflow:auto; } }
   #buyBox { display:none; position:fixed; inset:0; align-items:center; justify-content:center; background:rgba(0,0,0,.55); z-index:13; padding:14px; }
   #buyBox.show { display:flex; }
+  .check { display:flex; gap:8px; align-items:center; text-align:left; font-size:.9rem; } .check input { width:20px; height:20px; flex:0 0 auto; }
+  .scroll { overflow:auto; max-height:56vh; } .scroll td, .scroll th { overflow-wrap:anywhere; font-size:.85rem; } tr.mine td { color:var(--gold); font-weight:700; }
+  #profileBtn { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; max-width:100%; }
+  #netNotice { position:fixed; left:50%; top:calc(8px + env(safe-area-inset-top)); transform:translateX(-50%); width:max-content; max-width:90vw; text-align:center; background:var(--bg); border:1px solid var(--gold); border-radius:12px; padding:8px 14px; font-size:.85rem; z-index:15; opacity:0; visibility:hidden; transition:opacity .25s; pointer-events:none; }
+  #netNotice.show { opacity:1; visibility:visible; }
   #loadErr { position:fixed; inset:0; display:none; align-items:center; justify-content:center; text-align:center; padding:30px; z-index:20; }
 </style>
 </head>
@@ -165,6 +170,7 @@
   </div>
   <button class="primary" id="startBtn" data-t="play"></button>
   <div class="row"><button id="shopBtn" data-t="shop"></button><span id="menuCoins"></span></div>
+  <div class="row" id="acctRow" style="display:none"><button id="loginBtn" data-t="login"></button><button id="profileBtn"></button><button id="historyBtn" data-t="history"></button><button id="rankBtn" data-t="ranking"></button></div>
   <div class="row"><button data-go="settings" data-t="settings"></button><button data-go="howto" data-t="howto"></button></div>
 </div></div>
 
@@ -231,6 +237,32 @@
   <button class="primary" id="againBtn" data-t="playAgain"></button><button id="overMenuBtn" data-t="menu"></button>
 </div></div>
 
+<div class="screen" id="naming"><div class="panel">
+  <h2 data-t="setName"></h2><div class="muted" data-t="nameRule"></div>
+  <input id="nameNew" maxlength="32" autocomplete="off">
+  <label id="migrateRow" class="check"><input type="checkbox" id="migrate"><span id="migrateText"></span></label>
+  <div id="nameMsg" role="status"></div>
+  <button class="primary" id="nameOk" data-t="ok"></button><button id="namingOut" data-t="logout"></button>
+</div></div>
+<div class="screen" id="profile"><div class="panel">
+  <h2 data-t="profile"></h2>
+  <div class="label" data-t="yourName"></div>
+  <div class="row"><input id="nameEdit" maxlength="32" autocomplete="off" style="flex:1"><button id="nameSave" data-t="save" style="flex:0 0 auto"></button></div>
+  <div id="profileMsg" role="status"></div>
+  <table id="profileStats"></table>
+  <button id="logoutBtn" data-t="logout"></button><button data-home data-t="back"></button>
+</div></div>
+<div class="screen" id="history"><div class="panel wide">
+  <h2 data-t="history"></h2><div id="historyMsg" role="status"></div><div class="scroll"><table id="historyList"></table></div>
+  <button data-home data-t="back"></button>
+</div></div>
+<div class="screen" id="ranking"><div class="panel">
+  <h2 data-t="ranking"></h2><div class="row"><button id="rankWins" data-t="mostWins"></button><button id="rankBreak" data-t="topBreak"></button></div>
+  <div id="rankMsg" role="status"></div><div class="scroll"><table id="rankList"></table></div>
+  <button data-home data-t="back"></button>
+</div></div>
+<div id="netNotice" role="status"></div>
+
 <div id="loadErr">โหลด Three.js ไม่ได้ ตรวจอินเทอร์เน็ตแล้วเปิดใหม่<br>Could not load Three.js. Check your connection and reload.</div>
 <script>setTimeout(function () { if (!window.__billiards) document.getElementById('loadErr').style.display = 'flex'; }, 12000);</script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
@@ -296,6 +328,17 @@ const CONFIG = {
   },
   defaults: { lang: 'th', sound: true, guide: 'medium', quality: 'high' },
 };
+
+// ===================== CONFIG: Firebase (วางค่าจาก Firebase Console ตรงนี้) =====================
+// ปล่อย apiKey ว่างไว้ = ปิดระบบบัญชี เล่นแบบแขกได้อย่างเดียว
+// ค่าชุดนี้เปิดเผยได้ ความปลอดภัยมาจาก firestore.rules และ Authorized domains
+CONFIG.firebase = {
+  apiKey: 'AIzaSyCU4CzgpRmRYmni2jKwJ7p1DssGiRNPdm4',
+  authDomain: 'fir-config-baab0.firebaseapp.com',
+  projectId: 'fir-config-baab0',
+  appId: '1:603293436921:web:94fb12b259c1c73d23cb28',
+};
+CONFIG.cloud = { version: '13.5.1', schema: 1, nameMin: 2, nameMax: 16, migrateMaxCoins: 5000, list: 20, timeoutMs: 12000 };
 
 // ===================== CONFIG: สกิน (เพิ่มสกินใหม่ = เพิ่มหนึ่งรายการใน CONFIG.skins) =====================
 CONFIG.rarity = {
@@ -440,36 +483,55 @@ const Skins = (() => {
     return d;
   }
   let memory = null;   // สำรองเมื่อใช้ localStorage ไม่ได้
+  // เมื่อล็อกอิน: backend (ส่วน account) เป็นเจ้าของข้อมูลแทน localStorage ของแขก
+  let backend = null;
+  const use = b => { backend = b; };
   function load() {
+    if (backend) return sanitize(backend.load());
+    return loadGuest();
+  }
+  function loadGuest() {
     try { const t = localStorage.getItem(KEY); if (t !== null) return sanitize(JSON.parse(t)); } catch (e) {}
     return memory ? sanitize(memory) : fresh();
   }
-  function save(d) { memory = d; try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
+  function saveGuest(d) { memory = d; try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
 
   const owns = (d, s) => price(s) === 0 || d.owned.includes(s.id);
+  // โหมดบัญชีคืน Promise (ต้องทำ transaction) โหมดแขกคืนผลทันที
   function buy(id) {
+    if (backend) return backend.buy(id);
     const d = load(), s = byId.get(id);
     if (!s || owns(d, s)) return { ok: false };
     if (d.coins < price(s)) return { ok: false, short: price(s) - d.coins };
-    d.coins -= price(s); d.owned.push(id); save(d);
+    d.coins -= price(s); d.owned.push(id); saveGuest(d);
     return { ok: true };
   }
-  function equip(id) { const d = load(), s = byId.get(id); if (!s || !owns(d, s)) return false; d.equipped[s.cat] = id; save(d); return true; }
-  function resetEquipped() { const d = load(); d.equipped = fresh().equipped; save(d); }
+  function equip(id) { const d = load(), s = byId.get(id); if (!s || !owns(d, s)) return false; d.equipped[s.cat] = id; saveEquipped(d); return true; }
+  function resetEquipped() { const d = load(); d.equipped = fresh().equipped; saveEquipped(d); }
+  function saveEquipped(d) { if (backend) backend.equip(d.equipped); else saveGuest(d); }
 
   const dayOf = t => `${t.getFullYear()}-${t.getMonth() + 1}-${t.getDate()}`;
-  // r = { matchId, opp, mode, won, seconds, endedByQuit, bestBreak, fouls }
-  function reward(r, now = new Date()) {
-    const C = CONFIG.coins, d = load(), none = { total: 0, parts: [] };
-    if (!(r.opp in C.mult) || d.rewarded.includes(r.matchId)) return none;   // ฝึกซ้อม / 2 คน / ให้ไปแล้ว
-    if (r.endedByQuit && r.seconds < C.minSeconds) return none;
+  // r = { matchId, opp, mode, won, seconds, endedByQuit, bestBreak, fouls, score }
+  // เกมที่นับ: เล่นกับบอทหรือออนไลน์ และไม่ได้ยอมแพ้ก่อนครบเวลาขั้นต่ำ
+  const counts = r => r.opp in CONFIG.coins.mult && !(r.endedByQuit && r.seconds < CONFIG.coins.minSeconds);
+  // คำนวณรางวัลอย่างเดียว ไม่บันทึก (ใช้ทั้งโหมดแขกและ transaction ของบัญชี)
+  function compute(r, lastWinDay, now = new Date()) {
+    const C = CONFIG.coins;
     const parts = [[r.won ? 'rWin' : 'rLose', Math.round((r.won ? C.win : C.lose) * C.mult[r.opp])]];
     if (r.mode === 'snooker' && r.bestBreak >= C.breakAt) parts.push(['rBreak', C.breakBonus]);
     if (r.won && r.fouls === 0) parts.push(['rClean', C.cleanBonus]);
-    if (r.won && d.lastWinDay !== dayOf(now)) { parts.push(['rFirst', C.firstWin]); d.lastWinDay = dayOf(now); }
-    const total = parts.reduce((s, p) => s + p[1], 0);
-    d.coins += total; d.rewarded = [...d.rewarded, r.matchId].slice(-30); save(d);
-    return { total, parts };
+    if (r.won && lastWinDay !== dayOf(now)) { parts.push(['rFirst', C.firstWin]); lastWinDay = dayOf(now); }
+    return { total: parts.reduce((s, p) => s + p[1], 0), parts, lastWinDay };
+  }
+  function reward(r, now = new Date()) {
+    const none = { total: 0, parts: [] };
+    if (!counts(r)) return none;                                          // ฝึกซ้อม / 2 คน / ออกเร็ว
+    if (backend) return backend.record(r, now) || none;
+    const d = loadGuest();
+    if (d.rewarded.includes(r.matchId)) return none;                      // ให้ไปแล้ว
+    const got = compute(r, d.lastWinDay, now);
+    d.coins += got.total; d.lastWinDay = got.lastWinDay; d.rewarded = [...d.rewarded, r.matchId].slice(-30); saveGuest(d);
+    return { total: got.total, parts: got.parts };
   }
 
   // ระยะห่างสี (CIE Lab) ใช้ตัดสินว่าลูกกลืนกับผ้าหรือไม่
@@ -483,7 +545,333 @@ const Skins = (() => {
   const playerLook = e => ({ cue: get('cue', e && e.cue).id, cueball: get('cueball', e && e.cueball).id, fx: get('fx', e && e.fx).id });
   const tableLook = e => ({ cloth: get('cloth', e && e.cloth).id, rail: get('rail', e && e.rail).id, room: get('room', e && e.room).id });
 
-  return { get, price, owns, load, save, sanitize, buy, equip, resetEquipped, reward, colorDistance, lab, playerLook, tableLook, KEY };
+  return { get, price, owns, load, loadGuest, saveGuest, save: saveGuest, fresh, use, counts, compute, sanitize, buy, equip, resetEquipped, reward, colorDistance, lab, playerLook, tableLook, KEY };
+})();
+
+// ===================== DATABASE: อ่านเขียน Cloud Firestore (โครงสร้างต้องตรงกับ firestore.rules) =====================
+const Database = (() => {
+  let F = null, db = null;
+  function init(sdk, app) { F = sdk; db = F.getFirestore(app); }
+  const userRef = uid => F.doc(db, 'users', uid);
+  const boardRef = uid => F.doc(db, 'leaderboard', uid);
+  const matchRef = (uid, id) => F.doc(db, 'users', uid, 'matches', id);
+  const stamp = () => F.serverTimestamp();
+  const boardDoc = (name, stats) => ({ displayName: name, wins: stats.wins, highestBreak: stats.highestBreak, updatedAt: stamp() });
+  const withTimeout = p => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error('timeout'), { code: 'unavailable' })), CONFIG.cloud.timeoutMs))]);
+
+  async function getUser(uid) { const s = await withTimeout(F.getDocFromServer(userRef(uid))); return s.exists() ? s.data() : null; }
+  const watchUser = (uid, fn, fail) => F.onSnapshot(userRef(uid), s => { if (s.exists()) fn(s.data()); }, fail);
+
+  // สร้างบัญชีครั้งแรกเท่านั้น: ถ้ามีเอกสารอยู่แล้วจะคืนของเดิม ไม่เขียนทับ
+  const createUser = (uid, data) => withTimeout(F.runTransaction(db, async tx => {
+    const s = await tx.get(userRef(uid));
+    if (s.exists()) return { created: false, data: s.data() };
+    tx.set(userRef(uid), Object.assign({}, data, { updatedAt: stamp() }));
+    return { created: true, data };
+  }));
+
+  const rename = (uid, name) => withTimeout(F.runTransaction(db, async tx => {
+    const u = await tx.get(userRef(uid)), b = await tx.get(boardRef(uid));
+    tx.update(userRef(uid), { displayName: name, updatedAt: stamp() });
+    if (b.exists()) tx.set(boardRef(uid), boardDoc(name, u.data().stats));
+  }));
+
+  // ไม่ใส่ timeout: ตอนออฟไลน์ Firestore จะส่งเองเมื่อเน็ตกลับ
+  const saveEquipped = (uid, equipped) => F.updateDoc(userRef(uid), { equipped, updatedAt: stamp() });
+
+  const buy = (uid, id) => withTimeout(F.runTransaction(db, async tx => {
+    const d = (await tx.get(userRef(uid))).data(), s = CONFIG.skins.find(x => x.id === id), cost = Skins.price(s);
+    if (d.ownedSkins.includes(id) || cost === 0) return { ok: true, data: d };
+    if (d.coins < cost) return { ok: false, short: cost - d.coins };
+    const next = { coins: d.coins - cost, ownedSkins: [...d.ownedSkins, id] };
+    tx.update(userRef(uid), Object.assign({ updatedAt: stamp() }, next));
+    return { ok: true, data: Object.assign({}, d, next) };
+  }));
+
+  // บันทึกผลหนึ่งเกม: เอกสาร match + เหรียญ/สถิติ + อันดับ ใน transaction เดียว
+  const commitMatch = (uid, r) => withTimeout(F.runTransaction(db, async tx => {
+    const m = await tx.get(matchRef(uid, r.matchId));
+    if (m.exists()) return { dup: true };                     // เกมนี้บันทึกไปแล้ว ไม่ให้เหรียญซ้ำ
+    const u = await tx.get(userRef(uid));
+    if (!u.exists()) return { dup: true };
+    const d = u.data(), got = Skins.compute(r, d.lastWinDay, new Date(r.at));
+    const stats = {
+      wins: d.stats.wins + (r.won ? 1 : 0), losses: d.stats.losses + (r.won ? 0 : 1),
+      highestBreak: Math.max(d.stats.highestBreak, r.mode === 'snooker' ? Math.min(155, r.bestBreak) : 0),
+    };
+    const next = { coins: d.coins + got.total, stats, lastWinDay: got.lastWinDay, lastMatchId: r.matchId };
+    tx.set(matchRef(uid, r.matchId), {
+      mode: r.mode, opponentType: r.opp, result: r.won ? 'win' : 'loss', score: r.score,
+      durationSec: Math.max(0, Math.min(86400, Math.round(r.seconds))), createdAt: stamp(),
+    });
+    tx.update(userRef(uid), Object.assign({ updatedAt: stamp() }, next));
+    tx.set(boardRef(uid), boardDoc(d.displayName, stats));
+    return { dup: false, data: Object.assign({}, d, next) };
+  }));
+
+  async function history(uid) {
+    const q = F.query(F.collection(db, 'users', uid, 'matches'), F.orderBy('createdAt', 'desc'), F.limit(CONFIG.cloud.list));
+    return (await withTimeout(F.getDocsFromServer(q))).docs.map(d => d.data());
+  }
+  async function leaderboard(field) {
+    const q = F.query(F.collection(db, 'leaderboard'), F.orderBy(field, 'desc'), F.limit(CONFIG.cloud.list));
+    return (await withTimeout(F.getDocsFromServer(q))).docs.map(d => Object.assign({ me: d.id }, d.data()));
+  }
+  return { init, getUser, watchUser, createUser, rename, saveEquipped, buy, commitMatch, history, leaderboard };
+})();
+
+// ===================== AUTH: โหลด Firebase SDK และล็อกอินด้วย Google =====================
+const Auth = (() => {
+  let F = null, app = null, auth = null;
+  const enabled = () => !!(CONFIG.firebase.apiKey && CONFIG.firebase.projectId);
+  // โหลดแบบ dynamic: ถ้าโหลดไม่ได้หรือยังไม่ตั้งค่า เกมยังเล่นแบบแขกได้
+  async function init(onUser) {
+    const base = `https://www.gstatic.com/firebasejs/${CONFIG.cloud.version}/`;
+    const [A, U, S] = await Promise.all(['app', 'auth', 'firestore'].map(n => import(`${base}firebase-${n}.js`)));
+    F = Object.assign({}, A, U, S);
+    app = F.initializeApp(CONFIG.firebase);
+    auth = F.getAuth(app);
+    Database.init(F, app);
+    F.onAuthStateChanged(auth, u => onUser(u ? u.uid : null));   // ส่งออกแค่ uid ไม่แตะอีเมลหรือชื่อจริง
+  }
+  function signIn() {
+    const provider = new F.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    return F.signInWithPopup(auth, provider);   // ต้องเรียกตรงจากการกดปุ่ม ไม่งั้น popup ถูกบล็อก
+  }
+  const signOut = () => F.signOut(auth);
+  return { enabled, init, signIn, signOut, get ready() { return !!auth; } };
+})();
+
+// ===================== ACCOUNT: สถานะบัญชี คิวบันทึกผล และหน้าจอโปรไฟล์/ประวัติ/อันดับ =====================
+const Account = (() => {
+  const $ = id => document.getElementById(id);
+  let tr = k => k, lang = () => 'th', screen = () => {}, currentScreen = () => 'menu', changed = () => {};
+  let uid = null, data = null, unwatch = null, flushing = false, retry = 0, retryTimer = null, noticeTimer = null, board = 'wins', failed = false;
+
+  const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const cacheKey = () => `bld3d-acct-${uid}`, queueKey = () => `bld3d-queue-${uid}`;
+  const queue = () => { const q = read(queueKey()); return Array.isArray(q) ? q : memQueue; };
+  let memQueue = [];
+  const setQueue = q => { memQueue = q; write(queueKey(), q); };
+
+  function notice(key, ms = 4000) {
+    const el = $('netNotice'); el.textContent = tr(key); el.classList.add('show');
+    clearTimeout(noticeTimer); noticeTimer = setTimeout(() => el.classList.remove('show'), ms);
+  }
+  const cleanName = v => String(v ?? '').replace(/[\u0000-\u001f\u007f<>\u200b-\u200f\u2028-\u202e]/g, '').replace(/\s+/g, ' ').trim();
+  const validName = v => { const n = [...v].length; return n >= CONFIG.cloud.nameMin && n <= CONFIG.cloud.nameMax; };
+
+  // เอกสาร users/{uid} <-> รูปแบบที่ Skins ใช้
+  const toSave = d => ({ v: 1, coins: d.coins, owned: d.ownedSkins, equipped: d.equipped, lastWinDay: d.lastWinDay, rewarded: [] });
+  function setData(d) {
+    if (!d) return;
+    // ระหว่างที่ยังเขียนสกินที่เลือกไม่สำเร็จ ให้คงค่าที่เลือกล่าสุดไว้
+    data = { displayName: d.displayName, coins: d.coins, ownedSkins: d.ownedSkins, equipped: pendingEquip || d.equipped, stats: d.stats, lastWinDay: d.lastWinDay };
+    write(cacheKey(), data); changed(); paint();
+  }
+  let pendingEquip = null;
+  const backend = {
+    load: () => toSave(data),
+    equip(equipped) {
+      data.equipped = Object.assign({}, equipped); pendingEquip = data.equipped; write(cacheKey(), data);
+      const sent = pendingEquip, slow = setTimeout(() => notice('saveLater'), 6000);
+      Database.saveEquipped(uid, sent).then(() => { if (pendingEquip === sent) pendingEquip = null; })
+        .catch(() => notice('saveFail')).finally(() => clearTimeout(slow));
+    },
+    async buy(id) {
+      try {
+        const res = await Database.buy(uid, id);
+        if (res.ok) setData(res.data);
+        return res;
+      } catch (e) { return { ok: false, error: 'buyFail' }; }
+    },
+    record(r, now) {
+      const q = queue();
+      const done = read(`bld3d-done-${uid}`) || [];
+      if (done.includes(r.matchId) || q.some(x => x.matchId === r.matchId)) return null;
+      const got = Skins.compute(r, data.lastWinDay, now);
+      data.lastWinDay = got.lastWinDay;
+      write(`bld3d-done-${uid}`, [...done, r.matchId].slice(-50));
+      setQueue([...q, { matchId: r.matchId, mode: r.mode, opp: r.opp, won: !!r.won, seconds: r.seconds, bestBreak: r.bestBreak | 0, fouls: r.fouls | 0, score: r.score || '', at: now.getTime(), denied: 0 }]);
+      setTimeout(flush, 0);
+      return { total: got.total, parts: got.parts };
+    },
+  };
+
+  // ส่งผลเกมที่ค้างอยู่ทีละรายการ ส่งซ้ำได้ปลอดภัยเพราะ transaction เช็ก matchId
+  async function flush() {
+    if (flushing || !uid || !data) return;
+    flushing = true; clearTimeout(retryTimer);
+    const who = uid;
+    try {
+      while (uid === who && queue().length) {
+        const item = queue()[0];
+        try {
+          const res = await Database.commitMatch(who, item);
+          if (uid !== who) break;
+          setQueue(queue().filter(x => x.matchId !== item.matchId)); retry = 0;
+          if (res.data) setData(res.data);
+          if (failed) { failed = false; notice('saved'); }
+        } catch (e) {
+          if (uid !== who) break;
+          failed = true;
+          // ถูกกฎปฏิเสธซ้ำหลายครั้ง = ข้อมูลผิดหรือกฎยังไม่ได้เผยแพร่ ทิ้งรายการเพื่อไม่ให้คิวค้าง
+          if (e.code === 'permission-denied' && ++item.denied >= 5) { setQueue(queue().filter(x => x.matchId !== item.matchId)); notice('saveDenied', 7000); continue; }
+          if (e.code === 'permission-denied') setQueue([item, ...queue().slice(1)]);
+          notice('saveRetry');
+          retry = Math.min(retry + 1, 6);
+          retryTimer = setTimeout(flush, Math.min(60000, 1000 * 2 ** retry));
+          break;
+        }
+      }
+    } finally { flushing = false; paint(); }
+  }
+
+  // ---------- เข้า/ออกระบบ ----------
+  async function onUser(id) {
+    if (unwatch) { unwatch(); unwatch = null; }
+    clearTimeout(retryTimer);
+    uid = id; data = null; pendingEquip = null; memQueue = []; Skins.use(null); changed(); paint();
+    if (!id) { if (['naming', 'profile', 'history', 'ranking'].includes(currentScreen())) screen('menu'); return; }
+    const cached = read(cacheKey());
+    if (cached && cached.stats) attach(cached);
+    try {
+      const d = await Database.getUser(id);
+      if (uid !== id) return;
+      if (!d) { if (currentScreen() === 'menu') openNaming(); return; }
+      attach(d); watch(); flush();
+    } catch (e) {
+      if (uid !== id) return;
+      notice(data ? 'offlineAcct' : 'loadFail', 6000);
+      if (data) watch();
+      retryTimer = setTimeout(() => { if (uid === id) onUser(id); }, 15000);
+    }
+  }
+  function attach(d) { data = d; Skins.use(backend); setData(d); }
+  function watch() {
+    if (unwatch) unwatch();
+    unwatch = Database.watchUser(uid, setData, () => notice('loadFail'));
+  }
+
+  // ---------- ตั้งชื่อครั้งแรก + ย้ายข้อมูลแขก ----------
+  const guestHasData = () => { const g = Skins.loadGuest(); return g.coins > 0 || g.owned.length > 0; };
+  function openNaming() {
+    $('nameNew').value = '';   // ไม่เติมชื่อจริงจาก Google ให้อัตโนมัติ
+    $('nameMsg').textContent = '';
+    const g = Skins.loadGuest();
+    $('migrateRow').style.display = guestHasData() ? '' : 'none';
+    $('migrate').checked = guestHasData();
+    $('migrateText').textContent = tr('migrate', Math.min(g.coins, CONFIG.cloud.migrateMaxCoins), g.owned.length);
+    screen('naming');
+  }
+  async function createProfile() {
+    const name = cleanName($('nameNew').value);
+    if (!validName(name)) { $('nameMsg').textContent = tr('badName'); return; }
+    const who = uid, move = $('migrate').checked && guestHasData();
+    const g = move ? Skins.loadGuest() : Skins.fresh();
+    const doc = {
+      displayName: name, coins: Math.min(g.coins, CONFIG.cloud.migrateMaxCoins), ownedSkins: g.owned, equipped: g.equipped,
+      stats: { wins: 0, losses: 0, highestBreak: 0 }, lastWinDay: g.lastWinDay || '', lastMatchId: '', schemaVersion: CONFIG.cloud.schema,
+    };
+    $('nameOk').disabled = true; $('nameMsg').textContent = tr('connecting');
+    try {
+      const res = await Database.createUser(who, doc);
+      if (uid !== who) return;
+      if (res.created && move) {   // ย้ายแล้วล้างข้อมูลแขก กันย้ายซ้ำไปบัญชีอื่น
+        const empty = Skins.fresh(); empty.rewarded = g.rewarded; Skins.saveGuest(empty);
+      }
+      attach(res.data); watch(); screen('menu');
+    } catch (e) { $('nameMsg').textContent = tr('saveFail'); }
+    finally { $('nameOk').disabled = false; }
+  }
+
+  // ---------- หน้าจอ ----------
+  const el = (tag, text, cls) => { const n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; return n; };
+  function table(target, head, rows) {
+    target.textContent = '';
+    const h = el('tr', ''); head.forEach(x => h.appendChild(el('th', x))); target.appendChild(h);
+    for (const r of rows) {
+      const line = el('tr', '', r.cls);
+      r.cells.forEach(c => line.appendChild(el('td', String(c))));   // textContent เท่านั้น ชื่อผู้เล่นอื่นเป็นข้อความเสมอ
+      target.appendChild(line);
+    }
+  }
+  function paint() {
+    const on = Auth.enabled();
+    $('acctRow').style.display = on ? '' : 'none';
+    if (!on) return;
+    $('loginBtn').style.display = uid ? 'none' : '';
+    $('profileBtn').style.display = uid ? '' : 'none';
+    $('profileBtn').textContent = `👤 ${data ? data.displayName : tr('setName')}`;
+    $('historyBtn').style.display = $('rankBtn').style.display = uid && data ? '' : 'none';
+    if (data && currentScreen() === 'profile') paintProfile();
+  }
+  function paintProfile() {
+    const s = data.stats;
+    table($('profileStats'), [tr('stat'), ''], [['coinsLabel', data.coins], ['winsLabel', s.wins], ['lossLabel', s.losses], ['breakLabel', s.highestBreak], ['pendingLabel', queue().length]]
+      .map(([k, v]) => ({ cells: [tr(k), v] })));
+  }
+  function openProfile() {
+    if (!data) { if (uid) openNaming(); return; }
+    $('nameEdit').value = data.displayName; $('profileMsg').textContent = ''; screen('profile'); paintProfile(); flush();
+  }
+  async function saveName() {
+    const name = cleanName($('nameEdit').value);
+    if (!validName(name)) { $('profileMsg').textContent = tr('badName'); return; }
+    if (name === data.displayName) return;
+    $('nameSave').disabled = true; $('profileMsg').textContent = tr('connecting');
+    try { await Database.rename(uid, name); data.displayName = name; write(cacheKey(), data); $('profileMsg').textContent = tr('saved'); paint(); }
+    catch (e) { $('profileMsg').textContent = tr('saveFail'); }
+    finally { $('nameSave').disabled = false; }
+  }
+  let listSeq = 0;
+  async function openHistory() {
+    const seq = ++listSeq, box = $('historyList');
+    screen('history'); box.textContent = ''; $('historyMsg').textContent = tr('loading');
+    try {
+      await flush();
+      const rows = await Database.history(uid);
+      if (seq !== listSeq) return;
+      $('historyMsg').textContent = rows.length ? '' : tr('noData');
+      if (rows.length) table(box, [tr('date'), tr('mode'), tr('opp'), tr('result'), tr('time')], rows.map(m => ({ cells: [
+        m.createdAt ? m.createdAt.toDate().toLocaleString(lang() === 'th' ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '…',
+        tr(m.mode), tr(m.opponentType), `${tr(m.result)}${m.score ? ` ${m.score}` : ''}`, `${Math.floor(m.durationSec / 60)}:${String(m.durationSec % 60).padStart(2, '0')}`] })));
+    } catch (e) { if (seq === listSeq) $('historyMsg').textContent = tr('loadFail'); }
+  }
+  async function openRanking(field) {
+    const seq = ++listSeq, box = $('rankList');
+    board = field || board; screen('ranking'); box.textContent = ''; $('rankMsg').textContent = tr('loading');
+    $('rankWins').classList.toggle('sel', board === 'wins'); $('rankBreak').classList.toggle('sel', board === 'highestBreak');
+    try {
+      const rows = await Database.leaderboard(board);
+      if (seq !== listSeq) return;
+      const shown = board === 'highestBreak' ? rows.filter(r => r.highestBreak > 0) : rows;
+      $('rankMsg').textContent = shown.length ? '' : tr('noData');
+      if (shown.length) table(box, ['#', tr('yourName'), tr(board === 'wins' ? 'winsLabel' : 'breakLabel')], shown.map((r, i) => ({ cls: r.me === uid ? 'mine' : '', cells: [i + 1, r.displayName, r[board]] })));
+    } catch (e) { if (seq === listSeq) $('rankMsg').textContent = tr('loadFail'); }
+  }
+
+  function init(api) {
+    ({ tr, lang, screen, currentScreen, changed } = api);
+    paint();
+    if (!Auth.enabled()) return;
+    $('loginBtn').disabled = true;
+    Auth.init(onUser).then(() => { $('loginBtn').disabled = false; }).catch(() => notice('sdkFail', 6000));
+    $('loginBtn').onclick = () => Auth.signIn().catch(e => { if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(e.code)) notice(e.code === 'auth/popup-blocked' ? 'popupBlocked' : 'loginFail', 6000); });
+    $('profileBtn').onclick = openProfile;
+    $('historyBtn').onclick = openHistory;
+    $('rankBtn').onclick = () => openRanking();
+    $('rankWins').onclick = () => openRanking('wins');
+    $('rankBreak').onclick = () => openRanking('highestBreak');
+    $('nameOk').onclick = createProfile;
+    $('nameSave').onclick = saveName;
+    $('logoutBtn').onclick = $('namingOut').onclick = () => { Auth.signOut().then(() => screen('menu')); };
+    document.querySelectorAll('[data-home]').forEach(b => b.onclick = () => { listSeq++; screen('menu'); });
+    addEventListener('online', () => { retry = 0; flush(); });
+  }
+  return { init, flush, cleanName, refresh: () => paint(), get name() { return data ? data.displayName : ''; } };
 })();
 
 // ===================== PHYSICS =====================
@@ -2280,7 +2668,7 @@ const Render = (() => {
 // ===================== ร้านและคลังสกิน + ตัวอย่าง 3D =====================
 const Shop = (() => {
   const $ = id => document.getElementById(id);
-  let lang = () => 'th', tr = k => k, onChange = () => {};
+  let lang = () => 'th', tr = k => k, onChange = () => {}, onError = () => {};
   let cat = 'cue', sel = null, view = null;
 
   // ฉากตัวอย่าง: ใช้ renderer แยก สร้างเมื่อเปิดร้าน และคืนทั้งหมดเมื่อปิด
@@ -2397,12 +2785,18 @@ const Shop = (() => {
     $('buyYes').style.display = short > 0 ? 'none' : '';
     $('buyNo').textContent = tr(short > 0 ? 'back' : 'cancel');
     $('buyBox').classList.add('show');
-    $('buyYes').onclick = () => { $('buyBox').classList.remove('show'); if (Skins.buy(s.id).ok) { Skins.equip(s.id); onChange(); } render(); };
+    $('buyYes').onclick = async () => {
+      $('buyBox').classList.remove('show'); $('shopAction').disabled = true;
+      const res = await Skins.buy(s.id);   // โหมดบัญชีรอ transaction
+      if (res.ok) { Skins.equip(s.id); onChange(); }
+      else if (res.error) onError(res.error);
+      if (view) render();
+    };
   }
   function open() { openView(); sel = Skins.load().equipped[cat]; model(sel); render(); }
   function close() { $('buyBox').classList.remove('show'); closeView(); }
   function init(api) {
-    ({ lang, tr, onChange } = api);
+    ({ lang, tr, onChange, onError } = api);
     $('shopAction').onclick = action;
     $('buyNo').onclick = () => $('buyBox').classList.remove('show');
     $('resetSkins').onclick = () => { Skins.resetEquipped(); sel = Skins.load().equipped[cat]; model(sel); render(); onChange(); };
@@ -2521,6 +2915,7 @@ const TEXT = {
     wins: '{0} ชนะ!', winEight: 'เก็บลูก 8 ลงหลุมที่เลือก', loseEarly: 'ลูก 8 ลงก่อนเวลา', losePocket: 'ลูก 8 ลงผิดหลุม', loseFoul: 'ลูก 8 ลงพร้อมฟาวล์', loseOff: 'ลูก 8 กระเด็นออกโต๊ะ', conceded: 'คู่แข่งยอมแพ้',
     respotBlack: 'แต้มเสมอ ตั้งดำใหม่', shots: 'ไม้แทง', pots: 'ลูกลง', fouls: 'ฟาวล์', best: 'ต่อเนื่องสูงสุด', score: 'แต้ม', playAgain: 'เล่นใหม่',
     shop: 'ร้านสกิน', inUse: 'ใช้อยู่', owned: 'มีแล้ว', use: 'ใช้สกินนี้', buy: 'ซื้อ', cancel: 'ยกเลิก', confirmBuy: 'ซื้อ “{0}” ราคา {1} เหรียญ?', short: 'เหรียญไม่พอ ขาดอีก {0} เหรียญ', resetSkins: 'กลับค่าเริ่มต้น', dragPreview: 'ลากเพื่อหมุนดู', coinsGot: 'ได้ {0} เหรียญ', rWin: 'ชนะ', rLose: 'แพ้', rBreak: 'เบรก 30+', rClean: 'ไม่ฟาวล์', rFirst: 'ชนะแรกของวัน',
+    login: 'เข้าสู่ระบบด้วย Google', logout: 'ออกจากระบบ', history: 'ประวัติการแข่ง', ranking: 'อันดับผู้เล่น', profile: 'โปรไฟล์', setName: 'ตั้งชื่อในเกม', nameRule: 'ชื่อ 2–16 ตัวอักษร ผู้เล่นอื่นจะเห็นชื่อนี้', badName: 'ชื่อต้องยาว 2–16 ตัวอักษร', ok: 'ตกลง', save: 'บันทึก', saved: 'บันทึกแล้ว', migrate: 'ย้ายข้อมูลแขกเข้าบัญชี: 🪙 {0} และสกิน {1} ชิ้น (ได้ครั้งเดียว)', saveFail: 'บันทึกไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่', saveLater: 'ยังเชื่อมต่อไม่ได้ จะบันทึกให้เมื่อเน็ตกลับมา', saveRetry: 'บันทึกผลไม่สำเร็จ จะลองใหม่อัตโนมัติ', saveDenied: 'เซิร์ฟเวอร์ปฏิเสธการบันทึกผลเกม', loadFail: 'โหลดข้อมูลบัญชีไม่ได้', offlineAcct: 'ออฟไลน์อยู่ ใช้ข้อมูลบัญชีที่เก็บไว้', sdkFail: 'โหลด Firebase ไม่ได้ เล่นแบบแขกได้ตามปกติ', popupBlocked: 'เบราว์เซอร์บล็อกหน้าต่างล็อกอิน', loginFail: 'เข้าสู่ระบบไม่สำเร็จ', buyFail: 'ซื้อไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่', stat: 'สถิติ', coinsLabel: 'เหรียญ', winsLabel: 'ชนะ', lossLabel: 'แพ้', breakLabel: 'เบรกสูงสุด', pendingLabel: 'ผลที่รอบันทึก', loading: 'กำลังโหลด…', noData: 'ยังไม่มีข้อมูล', date: 'วันที่', result: 'ผล', time: 'เวลา', mostWins: 'ชนะมากสุด', topBreak: 'เบรกสูงสุด', win: 'ชนะ', loss: 'แพ้',
     online: 'เล่นออนไลน์กับเพื่อน', yourName: 'ชื่อของคุณ', createRoom: 'สร้างห้อง', joinRoom: 'เข้าร่วมห้อง', roomCode: 'รหัสห้อง 6 ตัว', connecting: 'กำลังเชื่อมต่อ…', waitRoom: 'ห้องรอ', copyCode: 'คัดลอกรหัส', copyLink: 'คัดลอกลิงก์เชิญ', copied: 'คัดลอกแล้ว', readyOn: 'พร้อม', readyOff: 'ยังไม่พร้อม', iAmReady: 'ฉันพร้อมแล้ว', notReady: 'ยกเลิกพร้อม', startMatch: 'เริ่มเกม', waitingFriend: 'รอเพื่อนเข้าห้อง…', waitHost: 'รอเจ้าของห้องกดเริ่ม', hostTag: 'เจ้าของห้อง', leaveRoom: 'ออกจากห้อง', yourTurn: 'ตาของคุณ', timeout: 'หมดเวลา', chat: 'แชต', send: 'ส่ง', reconnecting: 'การเชื่อมต่อหลุด รอเชื่อมใหม่ {0} วินาที', reconnected: 'เชื่อมต่อใหม่แล้ว', oppGone: 'เพื่อนไม่กลับมา ปิดเกมนี้แล้ว', oppLeft: 'เพื่อนออกจากห้อง', askRematch: 'ขอเล่นใหม่', waitRematch: 'รออีกฝ่ายตกลง…', oppRematch: 'ตกลงเล่นใหม่ (อีกฝ่ายขอแล้ว)', connLost: 'หลุด', badCode: 'รหัสห้องไม่ถูกต้อง',
     errServer: 'ติดต่อเซิร์ฟเวอร์จับคู่ไม่ได้ อินเทอร์เน็ตหรือไฟร์วอลล์อาจบล็อกอยู่ ลองใช้เครือข่ายอื่น เช่น เน็ตมือถือ', errNat: 'เชื่อมต่อกับเครื่องเพื่อนไม่สำเร็จใน 15 วินาที เครือข่ายอาจบล็อกการเชื่อมต่อตรง (WebRTC) ลองใช้เครือข่ายอื่น เช่น เน็ตมือถือ', errNoRoom: 'ไม่พบห้องนี้ ตรวจรหัสอีกครั้ง และให้เจ้าของห้องเปิดหน้าเกมค้างไว้', errFull: 'ห้องเต็มแล้ว (เล่นได้ 2 คน)', errHostLeft: 'เจ้าของห้องออกจากเกมแล้ว', errLost: 'เชื่อมต่อใหม่ไม่สำเร็จใน 60 วินาที ลองใช้เครือข่ายอื่น', errLib: 'โหลด PeerJS ไม่ได้ ตรวจอินเทอร์เน็ตแล้วรีเฟรช',
     loadErr: 'โหลด Three.js ไม่ได้ ตรวจอินเทอร์เน็ตแล้วเปิดใหม่',
@@ -2549,6 +2944,7 @@ const TEXT = {
     wins: '{0} wins!', winEight: '8 ball in the called pocket', loseEarly: '8 ball potted early', losePocket: '8 ball in the wrong pocket', loseFoul: '8 ball potted on a foul', loseOff: '8 ball off the table', conceded: 'Frame conceded',
     respotBlack: 'Scores level: black re-spotted', shots: 'Shots', pots: 'Pots', fouls: 'Fouls', best: 'Best run', score: 'Score', playAgain: 'Play again',
     shop: 'Skin shop', inUse: 'In use', owned: 'Owned', use: 'Use this skin', buy: 'Buy', cancel: 'Cancel', confirmBuy: 'Buy “{0}” for {1} coins?', short: 'Not enough coins: {0} more needed', resetSkins: 'Reset to defaults', dragPreview: 'Drag to rotate', coinsGot: '+{0} coins', rWin: 'Win', rLose: 'Loss', rBreak: 'Break 30+', rClean: 'No fouls', rFirst: 'First win today',
+    login: 'Sign in with Google', logout: 'Sign out', history: 'Match history', ranking: 'Leaderboard', profile: 'Profile', setName: 'Choose a player name', nameRule: '2–16 characters. Other players see this name.', badName: 'The name must be 2–16 characters', ok: 'OK', save: 'Save', saved: 'Saved', migrate: 'Move guest data into this account: 🪙 {0} and {1} skins (one time only)', saveFail: 'Could not save. Check your connection and try again.', saveLater: 'No connection yet. Will save when you are back online.', saveRetry: 'Could not save the result. Retrying automatically.', saveDenied: 'The server rejected the match result', loadFail: 'Could not load account data', offlineAcct: 'Offline, using saved account data', sdkFail: 'Could not load Firebase. Guest play still works.', popupBlocked: 'The browser blocked the sign-in window', loginFail: 'Sign-in failed', buyFail: 'Purchase failed. Check your connection.', stat: 'Stat', coinsLabel: 'Coins', winsLabel: 'Wins', lossLabel: 'Losses', breakLabel: 'Highest break', pendingLabel: 'Results waiting to save', loading: 'Loading…', noData: 'Nothing here yet', date: 'Date', result: 'Result', time: 'Time', mostWins: 'Most wins', topBreak: 'Highest break', win: 'Won', loss: 'Lost',
     online: 'Play online with a friend', yourName: 'Your name', createRoom: 'Create room', joinRoom: 'Join room', roomCode: '6-character room code', connecting: 'Connecting…', waitRoom: 'Waiting room', copyCode: 'Copy code', copyLink: 'Copy invite link', copied: 'Copied', readyOn: 'Ready', readyOff: 'Not ready', iAmReady: "I'm ready", notReady: 'Not ready yet', startMatch: 'Start game', waitingFriend: 'Waiting for your friend…', waitHost: 'Waiting for the host to start', hostTag: 'host', leaveRoom: 'Leave room', yourTurn: 'Your turn', timeout: 'out of time', chat: 'Chat', send: 'Send', reconnecting: 'Connection lost. Reconnecting, {0} s left', reconnected: 'Reconnected', oppGone: 'Your friend did not return', oppLeft: 'Your friend left the room', askRematch: 'Ask for a rematch', waitRematch: 'Waiting for the other player…', oppRematch: 'Accept rematch', connLost: 'offline', badCode: 'Invalid room code',
     errServer: 'Cannot reach the matchmaking server. Your network or firewall may be blocking it. Try another network, such as mobile data.', errNat: "Could not connect to your friend's device within 15 seconds. Your network may block direct (WebRTC) connections. Try another network, such as mobile data.", errNoRoom: 'Room not found. Check the code and ask the host to keep the game open.', errFull: 'The room is full (2 players).', errHostLeft: 'The host left the game.', errLost: 'Could not reconnect within 60 seconds. Try another network.', errLib: 'Could not load PeerJS. Check your connection and reload.',
     loadErr: 'Could not load Three.js. Check your connection and reload.',
@@ -2562,7 +2958,7 @@ const App = (() => {
   const $ = id => document.getElementById(id);
   const settings = Object.assign({}, CONFIG.defaults);
   try { Object.assign(settings, JSON.parse(localStorage.getItem('billiards3d') || '{}')); } catch (e) {}
-  let match = null, rewardText = '', looks = null;      // match = เกมกับบอทปัจจุบัน, looks = สกินของห้องออนไลน์
+  let match = null, rewardText = '', looks = null, shownLook = '';      // match = เกมกับบอทปัจจุบัน, looks = สกินของห้องออนไลน์
   const save = () => { try { localStorage.setItem('billiards3d', JSON.stringify(settings)); } catch (e) {} };
   const setup = { mode: 'pool', opp: 'medium' };
   const t = (k, ...a) => (TEXT[settings.lang][k] ?? k).replace(/\{(\d)\}/g, (_, i) => a[i]);
@@ -2584,7 +2980,7 @@ const App = (() => {
 
   function screen(id) {
     for (const el of document.querySelectorAll('.screen')) el.classList.toggle('show', el.id === id);
-    $('hud').classList.toggle('show', !!game && !['menu', 'online', 'lobby', 'shop'].includes(id));
+    $('hud').classList.toggle('show', !!game && !['menu', 'online', 'lobby', 'shop', 'naming', 'profile', 'history', 'ranking'].includes(id));
   }
   function applyLang() {
     document.documentElement.lang = settings.lang;
@@ -2594,7 +2990,7 @@ const App = (() => {
     document.querySelectorAll('[data-setup]').forEach(el => el.classList.toggle('sel', setup[el.dataset.setup] === el.dataset.v));
     if (lobbyView) renderLobby();
     if (lastFailKey) $('netMsg').textContent = t(lastFailKey);
-    Shop.refresh(); updateCoins();
+    Shop.refresh(); updateCoins(); Account.refresh();
     updateHud();
   }
 
@@ -2750,7 +3146,7 @@ const App = (() => {
     nextTurn();
   }
   // ---------- สกินและเหรียญ ----------
-  const myLook = () => { const e = Skins.load().equipped; Render.setTableLook(Object.assign({ balls: e.balls }, Skins.tableLook(e))); Render.setHand(Skins.playerLook(e)); };
+  const myLook = () => { const e = Skins.load().equipped; shownLook = JSON.stringify(e); Render.setTableLook(Object.assign({ balls: e.balls }, Skins.tableLook(e))); Render.setHand(Skins.playerLook(e)); };
   const handOf = p => { if (net && looks) Render.setHand(looks[p]); };
   const updateCoins = () => { $('menuCoins').textContent = `🪙 ${Skins.load().coins}`; };
   function claimReward() {
@@ -2759,7 +3155,8 @@ const App = (() => {
     if (!net && !['easy', 'medium', 'hard'].includes(opp)) return;       // 2 คนเครื่องเดียว ไม่ได้เหรียญ
     const me = net ? net.me : 0, st = game.stats[me];
     const got = Skins.reward({ matchId: net ? `${net.match}-${me}` : match.id, opp, mode: game.mode, won: game.winner === me,
-      seconds: net ? net.elapsed : (Date.now() - match.at) / 1000, endedByQuit: overReason === 'conceded', bestBreak: st.best, fouls: st.fouls });
+      seconds: net ? net.elapsed : (Date.now() - match.at) / 1000, endedByQuit: overReason === 'conceded', bestBreak: st.best, fouls: st.fouls,
+      score: game.mode === 'snooker' ? `${game.scores[me]}-${game.scores[1 - me]}` : '' });
     if (got.total) rewardText = `🪙 ${t('coinsGot', got.total)} (${got.parts.map(([k, v]) => `${t(k)} ${v}`).join(' + ')})`;
     updateCoins();
   }
@@ -2942,7 +3339,7 @@ const App = (() => {
     if (typeof Peer === 'undefined') { lastFailKey = 'errLib'; } else lastFailKey = null;
     $('netMsg').textContent = lastFailKey ? t(lastFailKey) : '';
     if (code) $('codeIn').value = code;
-    try { $('nameIn').value = $('nameIn').value || localStorage.getItem('bld3d-name') || ''; } catch (e) {}
+    try { $('nameIn').value = $('nameIn').value || [...Account.name].slice(0, CONFIG.net.nameMax).join('') || localStorage.getItem('bld3d-name') || ''; } catch (e) {}
     setBusy(false); screen('online');
   }
   const setBusy = v => { $('createBtn').disabled = $('joinBtn').disabled = v; };
@@ -3255,7 +3652,13 @@ const App = (() => {
     $('spinBtn').onclick = () => $('spinPanel').classList.toggle('show');
     $('spinClose').onclick = () => $('spinPanel').classList.remove('show');
     document.querySelectorAll('[data-tip]').forEach(el => el.onclick = () => { const [x, y] = el.dataset.tip.split(',').map(Number); api.setTip(x, y); });
-    Shop.init({ lang: () => settings.lang, tr: t, onChange: () => { if (!game) demo(); updateCoins(); } });
+    Shop.init({ lang: () => settings.lang, tr: t, onChange: () => { if (!game) demo(); updateCoins(); }, onError: k => toast(t(k), 3500) });
+    Account.init({ tr: t, lang: () => settings.lang, screen, currentScreen: () => (document.querySelector('.screen.show') || {}).id || '',
+      changed: () => {
+        updateCoins(); Shop.refresh();
+        const eq = JSON.stringify(Skins.load().equipped);   // สร้างฉากใหม่เฉพาะเมื่อสกินเปลี่ยน
+        if (!game && !lobbyView && eq !== shownLook) demo();
+      } });
     $('shopBtn').onclick = () => { Sound.unlock(); screen('shop'); Shop.open(); };
     $('shopBack').onclick = () => { Shop.close(); demo(); screen('menu'); };
     initOnline(); applyLang(); demo(); Render.setMode('orbit'); screen('menu'); fromUrl();
