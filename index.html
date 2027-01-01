@@ -272,6 +272,7 @@
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/" } }</script>
 <script type="module">
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // ===================== CONFIG (ค่าปรับแต่งทั้งหมด) =====================
 const CONFIG = {
   physics: {
@@ -413,6 +414,7 @@ CONFIG.skins = (() => {
     S('gold', 'cue', 'ทองคำ', 'Gold', 'legendary', { wrap: '#3a2606', metal: 0.9, draw: (g, w, h) => {
       const gr = g.createLinearGradient(0, 0, w, 0); ['#a9761a', '#ffe9a0', '#d9a62e', '#fff3c0', '#a9761a'].forEach((c, i) => gr.addColorStop(i / 4, c)); fill(g, w, h, gr);
       g.fillStyle = '#7a520c'; for (let y = h * 0.62; y < h; y += 22) g.fillRect(0, y, w, 5); } }),
+    S('emerald-warden', 'cue', 'ผู้พิทักษ์มรกต', 'Emerald Warden', 'legendary', { model: 'emerald-warden', wrap: '#10251c' }),
 
     S('green', 'cloth', 'เขียว', 'Green', 'common', { color: null }),   // null = สีมาตรฐานของโต๊ะ
     S('blue', 'cloth', 'น้ำเงิน', 'Blue', 'common', { color: '#1d5fae', cushion: '#1a5399' }),
@@ -2604,6 +2606,161 @@ const Render = (() => {
     part(0.0145, 0.0138, 0.025, 1.398, std('#121212', { roughness: 0.9 }));
     return g;
   }
+  let emeraldWardenLoad;
+  function makeEmeraldWardenCue() {
+    emeraldWardenLoad = emeraldWardenLoad || new GLTFLoader().loadAsync(new URL('./emerald-warden.glb', import.meta.url).href).then(gltf => gltf.scene);
+    return emeraldWardenLoad.then(source => {
+      const model = source.clone(true);
+      model.traverse(o => {
+        if (!o.isMesh) return;
+        o.geometry = o.geometry.clone();
+        o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
+        o.castShadow = true;
+        o.receiveShadow = true;
+      });
+      const cueScale = 1.45;
+      model.rotation.z = -Math.PI / 2;
+      model.scale.setScalar(cueScale);
+      model.position.x = -0.894 * cueScale;
+      const cue = new THREE.Group();
+      cue.userData.emeraldWarden = true;
+      cue.add(model);
+      cue.userData.fireEffect = makeCueFire();
+      cue.add(cue.userData.fireEffect);
+      return cue;
+    });
+  }
+  function makeCueFire() {
+    const textureFor = variant => canvasTex(64, 160, g => {
+      g.lineCap = 'round';
+      for (let strand = 0; strand < 9; strand++) {
+        const offset = (strand - 4) * 4 + variant * 3;
+        const alpha = 0.3 + ((strand + variant) % 3) * 0.14;
+        const gradient = g.createLinearGradient(0, 0, 0, 160);
+        gradient.addColorStop(0, 'rgba(255,255,255,0)');
+        gradient.addColorStop(0.22, `rgba(210,255,225,${alpha * 0.55})`);
+        gradient.addColorStop(0.58, `rgba(235,255,240,${alpha})`);
+        gradient.addColorStop(0.86, `rgba(185,255,210,${alpha * 0.72})`);
+        gradient.addColorStop(1, 'rgba(255,255,255,0)');
+        g.strokeStyle = gradient;
+        g.lineWidth = strand % 2 ? 3 : 7;
+        g.shadowColor = '#39ff91'; g.shadowBlur = 20;
+        g.beginPath();
+        g.moveTo(32 + offset, 160);
+        g.bezierCurveTo(12 + offset, 126, 54 - offset, 112, 26 + offset, 84);
+        g.bezierCurveTo(4 + offset, 61, 58 - offset, 43, 35 + offset, 0);
+        g.stroke();
+      }
+    });
+    const colors = ['#38ff8d', '#70ffbb', '#a0ff72'];
+    const materials = colors.map((color, i) => new THREE.SpriteMaterial({
+      map: textureFor(i), color, transparent: true, opacity: 0.58,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+    }));
+    const effect = new THREE.Group(), wisps = [];
+    for (let i = 0; i < 24; i++) {
+      const phase = i * 2.399, wisp = new THREE.Sprite(materials[i % materials.length]);
+      wisp.center.set(0.5, 0.12);
+      wisp.userData.flicker = {
+        x: -1.67 + i / 23 * 1.62,
+        y: 0.025 + Math.sin(phase) * 0.035,
+        z: Math.cos(phase) * 0.065,
+        phase, width: 0.12 + (i % 3) * 0.035, height: 0.26 + (i % 4) * 0.055,
+      };
+      effect.add(wisp); wisps.push(wisp);
+    }
+    const sparkTexture = canvasTex(32, 32, g => {
+      const glow = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+      glow.addColorStop(0, 'rgba(255,255,255,1)');
+      glow.addColorStop(0.25, 'rgba(180,255,210,.9)');
+      glow.addColorStop(1, 'rgba(50,255,130,0)');
+      g.fillStyle = glow; g.fillRect(0, 0, 32, 32);
+    });
+    const sparkGeometry = new THREE.BufferGeometry(), sparkCount = 72;
+    sparkGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(sparkCount * 3), 3));
+    const sparks = new THREE.Points(sparkGeometry, new THREE.PointsMaterial({
+      map: sparkTexture, color: '#7dffae', size: 0.052, transparent: true, opacity: 0.9,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+    }));
+    const aura = new THREE.PointLight('#38ff88', 1.15, 0.9, 2);
+    aura.position.set(-0.82, 0.09, 0);
+    effect.add(sparks);
+    effect.add(aura);
+    effect.userData.wisps = wisps;
+    effect.userData.materials = materials;
+    effect.userData.sparks = sparks;
+    effect.userData.sparkCount = sparkCount;
+    effect.userData.aura = aura;
+    return effect;
+  }
+  function stepCueFire(effect, time, viewCamera) {
+    if (!effect) return;
+    let flowRotation = 0;
+    if (viewCamera && effect.parent) {
+      viewCamera.updateMatrixWorld();
+      effect.parent.updateWorldMatrix(true, false);
+      const origin = effect.parent.getWorldPosition(new THREE.Vector3());
+      const backward = new THREE.Vector3(-1, 0, 0).transformDirection(effect.parent.matrixWorld);
+      const from = origin.project(viewCamera), to = origin.clone().add(backward).project(viewCamera);
+      flowRotation = Math.atan2(-(to.x - from.x), to.y - from.y);
+    }
+    for (const wisp of effect.userData.wisps) {
+      const f = wisp.userData.flicker, pulse = 0.72 + (Math.sin(time * 4 + f.phase) + 1) * 0.2;
+      wisp.position.set(f.x + Math.sin(time * 1.7 + f.phase) * 0.045,
+        f.y + Math.sin(time * 2.7 + f.phase) * 0.065,
+        f.z + Math.cos(time * 3.2 + f.phase) * 0.055);
+      wisp.scale.set(f.width * pulse, f.height * pulse, 1);
+    }
+    effect.userData.materials.forEach((material, i) => {
+      material.rotation = flowRotation + Math.sin(time * 1.8 + i * 2.1) * 0.12;
+      material.opacity = 0.48 + (Math.sin(time * 2.5 + i) + 1) * 0.18;
+    });
+    effect.userData.aura.intensity = 0.95 + (Math.sin(time * 7) + 1) * 0.35;
+    const sparks = effect.userData.sparks, position = sparks.geometry.attributes.position;
+    for (let i = 0; i < effect.userData.sparkCount; i++) {
+      const phase = i * 2.399, travel = (time * 0.12 + i / effect.userData.sparkCount) % 1;
+      position.setXYZ(i,
+        -0.06 - travel * 1.62,
+        0.035 + Math.sin(time * 3.1 + phase) * 0.095,
+        Math.cos(time * 2.8 + phase) * 0.12);
+    }
+    position.needsUpdate = true;
+  }
+  function disposeCue(cue) {
+    if (!cue) return;
+    const geometries = new Set(), materials = new Set(), depthMaterials = new Set();
+    cue.traverse(o => {
+      if (o.geometry) geometries.add(o.geometry);
+      if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => materials.add(m));
+      if (o.customDepthMaterial) depthMaterials.add(o.customDepthMaterial);
+    });
+    geometries.forEach(geo => geo.dispose());
+    materials.forEach(freeMaterial);
+    depthMaterials.forEach(material => material.dispose());
+    cue.removeFromParent();
+  }
+  function swapCue(previous, next) {
+    next.position.copy(previous.position);
+    next.quaternion.copy(previous.quaternion);
+    next.scale.copy(previous.scale);
+    next.visible = previous.visible;
+    if (previous.parent) previous.parent.add(next);
+    cueStick.group = next;
+    disposeCue(previous);
+  }
+  function applyCueSkin() {
+    const previous = cueStick.group;
+    if (!previous) return;
+    const selected = skin('cue');
+    const base = selected.model ? Skins.get('cue', 'cue-maple') : selected;
+    const fallback = makeCue(cueMaterial(base));
+    swapCue(previous, fallback);
+    if (!selected.model) return;
+    makeEmeraldWardenCue().then(cue => {
+      if (cueStick.group !== fallback || hand.cue !== selected.id) return disposeCue(cue);
+      swapCue(fallback, cue);
+    }).catch(error => console.error('Failed to load Emerald Warden cue model:', error));
+  }
   function railMaterial(s) {
     // ไม้สัก: ลายไม้แผ่นเดียวคลุมทั้งโต๊ะ ไม่ซ้ำเป็นบล็อก
     let tex;
@@ -2976,7 +3133,7 @@ const Render = (() => {
   function setHand(next) {
     const cueChanged = next.cue !== hand.cue, ballChanged = next.cueball !== hand.cueball;
     hand = { cue: next.cue, cueball: next.cueball, fx: next.fx };
-    if (cueChanged && cueStick.group) { const body = cueStick.group.userData.body; freeMaterial(body.material); body.material = lighter(cueMaterial(skin('cue'))); freshShadow(body); cueStick.group.userData.wrap.material.color.set(body.material.userData.wrap); }
+    if (cueChanged) applyCueSkin();
     if (ballChanged && meshes[0]) { freeMaterial(meshes[0].material); meshes[0].material = lighter(ballMaterial({ id: 0 })); freshShadow(meshes[0]); }
   }
 
@@ -3081,8 +3238,10 @@ const Render = (() => {
     guide.sel = new THREE.Mesh(ring.clone().scale(1.45, 1, 1.45), new THREE.MeshBasicMaterial({ color: '#ffd23f', depthTest: false, transparent: true, toneMapped: false }));
     guide.sel.visible = false; guide.sel.renderOrder = 6; tableGroup.add(guide.sel);
 
-    const g = makeCue(cueMaterial(skin('cue'))); tableGroup.add(g);
+    const selectedCue = skin('cue');
+    const g = makeCue(cueMaterial(selectedCue.model ? Skins.get('cue', 'cue-maple') : selectedCue)); tableGroup.add(g);
     g.visible = false; cueStick.group = g;
+    if (selectedCue.model) applyCueSkin();
   }
 
   function segment(mesh, x0, y0, x1, y1, width, h) {
@@ -3177,6 +3336,7 @@ const Render = (() => {
   function draw(calm = true, aiming = true, speed = 1) {
     const now = performance.now(), real = (now - fxClock) / 1000, dt = Math.min(0.05, real); fxClock = now;
     stepEffects(effects, dt * speed);
+    if (cueStick.group && cueStick.group.userData.fireEffect) stepCueFire(cueStick.group.userData.fireEffect, now / 1000, camera);
     auto.tick(real, calm);
     if (post) {
       // DoF เฉพาะตอนไม่ได้เล็ง และไม่ใช่มุมบน
@@ -3186,7 +3346,7 @@ const Render = (() => {
   }
   const memory = () => Object.assign({ effects: effects.length }, renderer.info.memory);
   return { init, cinematic, get quality() { return quality; }, get postReady() { return !!post; }, setTableLook, setHand, memory, setQuality,
-           kit: { canvasTex, makeEnv, makeCue, cueMaterial, railMaterial, skinMaterial, spawnEffect, stepEffects, freeMaterial }, buildTable, buildBalls, sync, roll, dropBall, showGuide, showCue, showPockets, showSelected,
+           kit: { canvasTex, makeEnv, makeCue, makeEmeraldWardenCue, disposeCue, cueMaterial, railMaterial, skinMaterial, spawnEffect, stepEffects, stepCueFire, freeMaterial }, buildTable, buildBalls, sync, roll, dropBall, showGuide, showCue, showPockets, showSelected,
            setMode, orbit, zoom, resetOrbit, updateCamera, pick, draw, get camMode() { return cam.mode; } };
 })();
 
@@ -3207,7 +3367,7 @@ const Shop = (() => {
     const sun = new THREE.DirectionalLight('#fff1d6', 1.5); sun.position.set(1, 2, 1.5); scene.add(sun);
     renderer.toneMapping = CONFIG.look.tone === 'agx' ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
     const env = Render.kit.makeEnv(renderer); scene.environment = env;
-    view = { renderer, scene, camera, canvas, env, group: null, fx: [], yaw: 0.6, pitch: 0.45, drag: null, raf: 0, last: performance.now(), wait: 0 };
+    view = { renderer, scene, camera, canvas, env, group: null, cueFire: null, fx: [], yaw: 0.6, pitch: 0.45, drag: null, raf: 0, last: performance.now(), wait: 0 };
     const v = view;
     canvas.style.touchAction = 'none';
     canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); v.drag = { x: e.clientX, y: e.clientY }; };
@@ -3228,14 +3388,21 @@ const Shop = (() => {
       }
       if (cat === 'fx' && (v.wait -= dt) <= 0) { v.wait = 1.6; v.fx.push(...Render.kit.spawnEffect(v.group, { x: 0, y: 0, z: 0 }, s)); }
       Render.kit.stepEffects(v.fx, dt);
+      if (v.cueFire) Render.kit.stepCueFire(v.cueFire, now / 1000, camera);
       renderer.render(scene, camera);
     };
     v.raf = requestAnimationFrame(loop);
   }
   function clearModel() {
     if (!view || !view.group) return;
-    view.group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) Render.kit.freeMaterial(o.material); });
-    view.scene.remove(view.group); view.group = null; view.fx.length = 0; view.wait = 0;
+    const geometries = new Set(), materials = new Set();
+    view.group.traverse(o => {
+      if (o.geometry) geometries.add(o.geometry);
+      if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => materials.add(m));
+    });
+    geometries.forEach(geo => geo.dispose());
+    materials.forEach(Render.kit.freeMaterial);
+    view.scene.remove(view.group); view.group = null; view.cueFire = null; view.fx.length = 0; view.wait = 0;
   }
   function closeView() {
     if (!view) return;
@@ -3246,6 +3413,7 @@ const Shop = (() => {
   function model(id) {
     clearModel();
     const K = Render.kit, s = Skins.get(cat, id), g = new THREE.Group();
+    let cuePreviewFallback = null, cuePreviewTilt = null;
     const std = (color, extra) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.5 }, extra));
     const add = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
     const eq = Skins.load().equipped;
@@ -3254,7 +3422,12 @@ const Shop = (() => {
       if (n) for (const x of [128, 384]) { c.fillStyle = '#f5f1e6'; c.beginPath(); c.arc(x, 128, 44, 0, 7); c.fill(); c.fillStyle = '#111'; c.font = 'bold 54px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), x, 131); }
     });
     view.scene.background = new THREE.Color(cat === 'room' ? s.sky : '#161b23');
-    if (cat === 'cue') { const c = K.makeCue(K.cueMaterial(s)); c.position.x = 0.7; c.scale.set(1, 1.7, 1.7); const tilt = new THREE.Group(); tilt.rotation.z = 0.28; tilt.add(c); g.add(tilt); }
+    if (cat === 'cue') {
+      const cueSkin = s.model ? Skins.get('cue', 'cue-maple') : s;
+      const c = K.makeCue(K.cueMaterial(cueSkin)); c.position.x = 0.7; c.scale.set(1, 1.7, 1.7);
+      const tilt = new THREE.Group(); tilt.rotation.z = 0.28; tilt.add(c); g.add(tilt);
+      if (s.model) { cuePreviewFallback = c; cuePreviewTilt = tilt; }
+    }
     else if (cat === 'cueball') add(new THREE.SphereGeometry(0.13, 40, 28), K.skinMaterial(K.canvasTex(512, 256, s.draw), { rough: 0.16 }));
     else if (cat === 'balls') {
       const geo = new THREE.SphereGeometry(0.075, 32, 22);
@@ -3277,6 +3450,17 @@ const Shop = (() => {
       add(new THREE.CircleGeometry(3, 40), std(s.floor, { roughness: 1 }), 0, -0.5, 0).rotation.x = -Math.PI / 2;
     }
     view.group = g; view.scene.add(g);
+    if (cuePreviewFallback) {
+      const preview = view;
+      K.makeEmeraldWardenCue().then(cue => {
+        if (view !== preview || cat !== 'cue' || sel !== id || view.group !== g) return K.disposeCue(cue);
+        cue.position.x = 0.7; cue.scale.set(1, 1.7, 1.7);
+        cuePreviewTilt.remove(cuePreviewFallback);
+        K.disposeCue(cuePreviewFallback);
+        cuePreviewTilt.add(cue);
+        preview.cueFire = cue.userData.fireEffect;
+      }).catch(error => console.error('Failed to load Emerald Warden cue preview:', error));
+    }
   }
 
   function status(d, s) { return d.equipped[s.cat] === s.id ? tr('inUse') : Skins.owns(d, s) ? tr('owned') : `🪙 ${Skins.price(s)}`; }
