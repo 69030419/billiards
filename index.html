@@ -389,6 +389,19 @@ CONFIG.skins = (() => {
     }
   };
   const S = (id, cat, th, en, rarity, extra) => Object.assign({ id: `${cat}-${id}`, cat, th, en, rarity }, extra);
+  // ---- ชุด Emerald Warden: อักขระเรืองแสงและเปลวไฟเขียว ----
+  const rune = (g, x, y, h, r, color = '#39ff91') => {   // อักขระหนึ่งตัว: เส้นตั้งกับกิ่งเฉียง
+    g.strokeStyle = color; g.lineWidth = Math.max(1.5, h * 0.1); g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + h);
+    for (let i = 0; i < 3; i++) { const yy = y + h * (0.1 + r() * 0.7); g.moveTo(x, yy); g.lineTo(x + (r() < 0.5 ? -1 : 1) * h * 0.32, yy + (r() - 0.5) * h * 0.5); }
+    g.stroke();
+  };
+  const flames = (g, w, base, height, n, r, color) => {
+    g.fillStyle = color;
+    for (let i = 0; i < n; i++) {
+      const x = (i + 0.5) * w / n, hh = height * (0.45 + r() * 0.55), bw = w / n * 0.7, lean = (r() - 0.5) * bw * 2;
+      g.beginPath(); g.moveTo(x - bw, base); g.quadraticCurveTo(x - bw * 0.4, base - hh * 0.5, x + lean, base - hh); g.quadraticCurveTo(x + bw * 0.5, base - hh * 0.4, x + bw, base); g.fill();
+    }
+  };
   const poolClassic = ['#f5f1e6','#f2c200','#1646b8','#cf1f1f','#5b2a86','#ef6c00','#107a3a','#7a1420','#111111'];
   const snookerClassic = { red:'#b3121b', yellow:'#f1c40f', green:'#0b6e35', brown:'#7a4a1d', blue:'#1757c2', pink:'#f08aa8', black:'#151515' };
   return [
@@ -424,11 +437,22 @@ CONFIG.skins = (() => {
     S('black', 'cloth', 'ดำ', 'Black', 'epic', { color: '#1c1e22', cushion: '#292c32' }),
     S('pink', 'cloth', 'ชมพู', 'Pink', 'epic', { color: '#cf5f8f', cushion: '#b8527e' }),
 
+    S('emerald-warden', 'cloth', 'ผ้าอาคมมรกต', 'Warden Felt', 'mythic', { color: '#14483c', cushion: '#0d3129', sigil: true }),
+
     // ขอบโต๊ะ: draw(ctx, w, h) ลายผิว
     S('teak', 'rail', 'ไม้สัก', 'Teak', 'common', { rough: 0.38, metal: 0.05, draw: (g, w, h) => { g.save(); g.translate(w, 0); g.rotate(Math.PI / 2); grain(g, h, w, '#5a2f16', 'rgba(30,12,4,.35)', 200); g.restore(); } }),
     S('blackmetal', 'rail', 'โลหะดำ', 'Black metal', 'rare', { rough: 0.28, metal: 0.75, draw: (g, w, h) => { fill(g, w, h, '#3b4048'); const r = rng(2); for (let y = 0; y < h; y += 2) { g.fillStyle = `rgba(255,255,255,${r() * 0.09})`; g.fillRect(0, y, w, 1); } } }),
     S('marble', 'rail', 'หินอ่อน', 'Marble', 'epic', { rough: 0.15, metal: 0.1, draw: marble }),
     S('neon', 'rail', 'นีออน', 'Neon', 'legendary', { rough: 0.3, metal: 0.4, strip: '#00f0ff', draw: (g, w, h) => fill(g, w, h, '#15121f') }),
+
+    S('emerald-warden', 'rail', 'หินอสูรมรกต', 'Warden Obsidian', 'mythic', { rough: 0.22, metal: 0.45, strip: '#39ff91', draw: (g, w, h) => {
+      fill(g, w, h, '#101613'); const r = rng(77);
+      for (let i = 0; i < 26; i++) {   // รอยแตกเรืองแสง
+        let x = r() * w, y = r() * h; g.strokeStyle = `rgba(57,255,145,${0.25 + r() * 0.55})`; g.lineWidth = 1 + r() * 3; g.beginPath(); g.moveTo(x, y);
+        for (let k = 0; k < 8; k++) { x += r() * 90 - 35; y += r() * 70 - 35; g.lineTo(x, y); }
+        g.stroke();
+      }
+      for (let y = 40; y < h; y += 150) for (let x = 40; x < w; x += 110) rune(g, x + r() * 30, y + r() * 40, 30, r, 'rgba(150,255,195,.65)'); } }),
 
     // ชุดลูก: pool[0..8] = สีตามหมายเลข, snooker = สีตามแต้ม (ต้องคงเฉดเดิม)
     S('classic', 'balls', 'คลาสสิก', 'Classic', 'common', { pool: poolClassic, snooker: snookerClassic, rough: 0.16, metal: 0.02 }),
@@ -438,16 +462,30 @@ CONFIG.skins = (() => {
     S('neon', 'balls', 'นีออน', 'Neon', 'legendary', { rough: 0.3, metal: 0, glow: 0.4, pool: ['#ffffff','#fff200','#2457ff','#ff1744','#b100ff','#ff8a00','#00d96a','#990f4f','#101014'],
       snooker: { red:'#ff1744', yellow:'#fff200', green:'#00c853', brown:'#9c5a1c', blue:'#2457ff', pink:'#ff8ad0', black:'#101014' } }),
 
+    // สีลูกเหมือนชุดคลาสสิกเพื่อให้แยกลูกได้ เปลี่ยนแค่สีขาวเป็นมรกตอ่อนและเพิ่มวงอักขระ
+    S('emerald-warden', 'balls', 'ลูกแก้ววิญญาณ', 'Soul orbs', 'mythic', { rough: 0.12, metal: 0.3, runes: '#39ff91', pool: ['#dcffe9', ...poolClassic.slice(1)], snooker: snookerClassic }),
+
     // ลูกขาว: draw(ctx, 512, 256)
     S('white', 'cueball', 'ขาวล้วน', 'Plain white', 'common', { draw: (g, w, h) => fill(g, w, h, '#f5f1e6') }),
     S('dot', 'cueball', 'จุดแดง', 'Red dots', 'common', { draw: (g, w, h) => { fill(g, w, h, '#f5f1e6'); g.fillStyle = '#c4202a'; for (let x = 0; x <= w; x += w / 4) { g.beginPath(); g.arc(x, h / 2, 11, 0, 7); g.fill(); } g.fillRect(0, 0, w, 10); g.fillRect(0, h - 10, w, 10); } }),
     S('star', 'cueball', 'ดาว', 'Stars', 'rare', { draw: (g, w, h) => { fill(g, w, h, '#f5f1e6'); for (let x = 0; x <= w; x += w / 4) star(g, x, h / 2, 24, '#1f4fd0'); for (let x = 64; x < w; x += w / 4) { star(g, x, h * 0.2, 13, '#d4262e'); star(g, x, h * 0.8, 13, '#d4262e'); } } }),
     S('ring', 'cueball', 'วงแหวน', 'Rings', 'epic', { draw: (g, w, h) => { fill(g, w, h, '#f5f1e6'); g.fillStyle = '#d4262e'; g.fillRect(0, h * 0.47, w, h * 0.06); g.strokeStyle = '#168a5a'; g.lineWidth = 7; for (let x = 0; x <= w; x += w / 4) { g.beginPath(); g.arc(x, h / 2, 34, 0, 7); g.stroke(); } } }),
 
+    S('emerald-warden', 'cueball', 'ดวงตาผู้พิทักษ์', 'Warden Eye', 'mythic', { draw: (g, w, h) => {
+      fill(g, w, h, '#e4fff0'); flames(g, w, h, h * 0.34, 16, rng(6), '#0f9d5a'); flames(g, w, h, h * 0.2, 20, rng(9), '#39ff91');
+      for (const x of [128, 384]) {
+        g.fillStyle = '#0c3b2a'; g.beginPath(); g.moveTo(x - 46, 112); g.quadraticCurveTo(x, 66, x + 46, 112); g.quadraticCurveTo(x, 158, x - 46, 112); g.fill();
+        g.fillStyle = '#39ff91'; g.beginPath(); g.arc(x, 112, 19, 0, 7); g.fill();
+        g.fillStyle = '#06120c'; g.beginPath(); g.ellipse(x, 112, 5, 18, 0, 0, 7); g.fill();
+      }
+      g.fillStyle = '#0c3b2a'; g.fillRect(0, 0, w, 12); } }),
+
     S('none', 'fx', 'ไม่มี', 'None', 'common', { kind: 'none' }),
     S('spark', 'fx', 'ประกายไฟ', 'Sparks', 'rare', { kind: 'spark', colors: ['#ffd23f', '#ff7a1a', '#fff3b0'] }),
     S('star', 'fx', 'ดาว', 'Stars', 'epic', { kind: 'star', colors: ['#ffe866', '#ffffff', '#7fd4ff'] }),
     S('firework', 'fx', 'พลุ', 'Fireworks', 'legendary', { kind: 'firework', colors: ['#ff3d6e', '#3dd6ff', '#ffd23f', '#7dff6a', '#c77dff'] }),
+
+    S('emerald-warden', 'fx', 'ไฟวิญญาณ', 'Soulfire', 'mythic', { kind: 'soulfire', colors: ['#39ff91', '#b6ffd2', '#0fbf6a', '#a0ff72'] }),
 
     // ฉากห้อง: draw(ctx, w, h) ภาพรอบห้อง, floor = สีพื้น
     S('club', 'room', 'คลับ', 'Club', 'common', { sky: '#0c0f14', floor: '#17131a', draw: (g, w, h) => {
@@ -466,6 +504,14 @@ CONFIG.skins = (() => {
         for (let y = h - bh + 8; y < h - 20; y += 14) for (let i = x + 6; i < x + bw - 8; i += 12) if (r() < 0.35) { g.fillStyle = r() < 0.8 ? '#ffd873' : '#8fd8ff'; g.fillRect(i, y, 5, 7); }
         x += bw + 3; }
       g.fillStyle = '#1b1d24'; g.fillRect(0, h * 0.93, w, h * 0.07); } }),
+    S('emerald-warden', 'room', 'วิหารอสูรมรกต', 'Warden Sanctum', 'mythic', { sky: '#04100b', floor: '#101915', draw: (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#050b09'); gr.addColorStop(1, '#16231d'); fill(g, w, h, gr); const r = rng(44);
+      for (let y = 0; y < h; y += 56) for (let x = (y / 56 % 2) * -50; x < w; x += 100) { g.strokeStyle = 'rgba(0,0,0,.65)'; g.lineWidth = 4; g.strokeRect(x, y, 100, 56); }
+      for (let x = 90; x < w; x += 256) {   // เสาหินกับอักขระ
+        g.fillStyle = '#0a120f'; g.fillRect(x - 24, h * 0.12, 48, h * 0.88);
+        for (let y = h * 0.2; y < h * 0.75; y += 46) rune(g, x, y, 30, r);
+      }
+      g.globalAlpha = 0.7; flames(g, w, h, h * 0.24, 40, rng(15), '#0f8a50'); flames(g, w, h, h * 0.13, 56, rng(16), '#39ff91'); g.globalAlpha = 1; } }),
   ];
 })();
 
@@ -2398,17 +2444,18 @@ const Gfx = (() => {
     const std = (color, extra) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.75 }, extra));
     const box = (w, h, d, mat, x, y, z, ry) => add(new THREE.BoxGeometry(w, h, d), mat, x, y, z, ry);
     const HX = 5.2, HZ = 4.2, H = 3.5;
-    const style = s.id === 'room-wood' ? 'wood' : s.id === 'room-rooftop' ? 'roof' : 'brick';
+    const style = s.id === 'room-emerald-warden' ? 'crypt' : s.id === 'room-wood' ? 'wood' : s.id === 'room-rooftop' ? 'roof' : 'brick';
 
-    const floor = add(new THREE.PlaneGeometry(16, 16), std(style === 'roof' ? '#4a4d55' : '#ffffff', { roughness: style === 'roof' ? 0.9 : 0.55, map: style === 'roof' ? null : wrap(planks(style === 'wood' ? '#4a2c18' : '#35231a'), 4, 4) }), 0, FLOOR, 0);
+    const floor = add(new THREE.PlaneGeometry(16, 16), std(style === 'roof' ? '#4a4d55' : style === 'crypt' ? '#5d7a6d' : '#ffffff', { roughness: style === 'roof' ? 0.9 : 0.55, map: style === 'roof' ? null : wrap(planks(style === 'wood' ? '#4a2c18' : '#35231a'), 4, 4) }), 0, FLOOR, 0);
     floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
 
     if (style === 'roof') {
       const sky = wrap(tex(2048, 512, s.draw), 2, 1);
       add(new THREE.CylinderGeometry(9, 9, 5.4, 48, 1, true), new THREE.MeshBasicMaterial({ map: sky, side: THREE.BackSide }), 0, FLOOR + 2.7, 0);
     } else {
-      const wallMap = style === 'wood' ? woodGrain('#3d2414', '#160a03', '#6b4527', 12, 1024) : wrap(brick(), 3, 1.6);
-      const wall = std('#ffffff', { map: wallMap, roughness: 0.9, emissive: '#ffd9ae', emissiveMap: wallMap, emissiveIntensity: 0.3 }), wains = std('#2b180c', { roughness: 0.45, emissive: '#160a03' }), trim = std('#160c06', { roughness: 0.4 });
+      const crypt = style === 'crypt';
+      const wallMap = crypt ? wrap(tex(1024, 512, s.draw), 2, 1) : style === 'wood' ? woodGrain('#3d2414', '#160a03', '#6b4527', 12, 1024) : wrap(brick(), 3, 1.6);
+      const wall = std('#ffffff', { map: wallMap, roughness: 0.9, emissive: crypt ? '#ffffff' : '#ffd9ae', emissiveMap: wallMap, emissiveIntensity: crypt ? 0.55 : 0.3 }), wains = std(crypt ? '#0c1612' : '#2b180c', { roughness: 0.45, emissive: crypt ? '#04140c' : '#160a03' }), trim = std(crypt ? '#1f8a55' : '#160c06', { roughness: 0.4 });
       // ผนังเป็นแผ่นหันเข้าด้านใน: กล้องที่ถอยออกนอกห้องจะมองทะลุได้
       for (const [w, x, z, ry] of [[HX * 2, 0, -HZ, 0], [HX * 2, 0, HZ, Math.PI], [HZ * 2, -HX, 0, Math.PI / 2], [HZ * 2, HX, 0, -Math.PI / 2]]) {
         add(new THREE.PlaneGeometry(w, H), wall, x, FLOOR + H / 2, z, ry);
@@ -2420,7 +2467,7 @@ const Gfx = (() => {
     const onRoom = style !== 'roof';
 
     // หน้าต่างเห็นแสงเมือง
-    if (onRoom) {
+    if (onRoom && style !== 'crypt') {
       const view = new THREE.MeshBasicMaterial({ map: cityWindow() }), frame = std('#20130a');
       for (const x of [-2.4, 2.4]) {
         add(new THREE.PlaneGeometry(1.7, 1.25), view, x, 0.85, -HZ + 0.03);
@@ -2449,8 +2496,8 @@ const Gfx = (() => {
     add(new THREE.CylinderGeometry(0.28, 0.28, 0.035, 24), oak, HX - 0.65, FLOOR + 0.62, 0.5);
     add(new THREE.CylinderGeometry(0.035, 0.05, 0.62, 10), legMat, HX - 0.65, FLOOR + 0.31, 0.5);
     // โคมผนัง พร้อมแสงฟุ้งบนผนัง
-    const brass = std('#a67c2e', { metalness: 0.9, roughness: 0.3 }), bulb = bright(onRoom ? '#ffc77a' : '#ffb45e', 2.4);
-    const halo = new THREE.MeshBasicMaterial({ map: glowSprite(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    const brass = std('#a67c2e', { metalness: 0.9, roughness: 0.3 }), bulb = bright(style === 'crypt' ? '#3dff95' : onRoom ? '#ffc77a' : '#ffb45e', 2.4);
+    const halo = new THREE.MeshBasicMaterial({ map: glowSprite(), color: style === 'crypt' ? '#3dff95' : '#ffffff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     const sconce = (x, z, ry) => {
       const nx = Math.sin(ry), nz = Math.cos(ry);
       if (!onRoom) box(0.05, 2.0, 0.05, legMat, x + nx * 0.02, FLOOR + 1.0, z + nz * 0.02, ry);
@@ -2461,10 +2508,17 @@ const Gfx = (() => {
     for (const x of [-4.1, -0.7, 0.7, 4.1]) sconce(x, -HZ, 0);
     for (const x of [-2.6, 2.6]) sconce(x, HZ, Math.PI);
     sconce(-HX, -2.9, Math.PI / 2); sconce(-HX, 2.8, Math.PI / 2); sconce(HX, -2.2, -Math.PI / 2); sconce(HX, 2.6, -Math.PI / 2);
+    if (style === 'crypt') {                    // กระถางไฟเขียวที่มุมห้อง
+      const iron = std('#121a17', { metalness: 0.8, roughness: 0.4 }), fire = bright('#39ff91', 2);
+      for (const x of [-HX + 0.7, HX - 0.7]) for (const z of [-HZ + 0.7, HZ - 0.7]) {
+        add(new THREE.CylinderGeometry(0.24, 0.1, 0.2, 10), iron, x, FLOOR + 0.9, z); add(new THREE.CylinderGeometry(0.04, 0.09, 0.8, 8), iron, x, FLOOR + 0.4, z);
+        for (const [dx, dz, fh] of [[0, 0, 0.42], [0.09, 0.04, 0.27], [-0.08, -0.05, 0.31]]) lit(add(new THREE.ConeGeometry(0.08, fh, 7), fire, x + dx, FLOOR + 1.0 + fh / 2, z + dz));
+      }
+    }
     if (style === 'brick') {                    // เส้นนีออนของฉากคลับ
       for (const [color, y] of [['#b843ff', 2.25], ['#00d4ff', 2.15]]) lit(box(3.0, 0.025, 0.02, bright(color, 1.7), 0, y, -HZ + 0.04));
     }
-    if (detail) add(new THREE.PlaneGeometry(5.4, 3.6), std('#2c1116', { roughness: 1 }), 0, FLOOR + 0.004, 0).rotation.x = -Math.PI / 2;
+    if (detail) add(new THREE.PlaneGeometry(5.4, 3.6), std(style === 'crypt' ? '#0c2a1d' : '#2c1116', { roughness: 1 }), 0, FLOOR + 0.004, 0).rotation.x = -Math.PI / 2;
   }
 
   // ---------- โคมยาวเหนือโต๊ะ ----------
@@ -3013,6 +3067,13 @@ const Render = (() => {
       } else {
         g.beginPath(); g.moveTo(X(-a / 2), Y(-b)); g.lineTo(X(-a / 2), Y(b)); g.stroke(); dot(a / 2, 0);
       }
+      if (skin('cloth').sigil) {   // วงเวทจาง ๆ กลางโต๊ะ (จางพอไม่ให้บังลูก)
+        const cx = X(0), cy = Y(0), R0 = b * 0.55 * px;
+        g.strokeStyle = 'rgba(57,255,145,.2)'; g.lineWidth = 5;
+        for (const q of [1, 0.82, 0.35]) { g.beginPath(); g.arc(cx, cy, R0 * q, 0, 7); g.stroke(); }
+        g.beginPath(); for (let i = 0; i <= 7; i++) { const an = -Math.PI / 2 + i * 3 * Math.PI * 2 / 7; g.lineTo(cx + Math.cos(an) * R0 * 0.82, cy + Math.sin(an) * R0 * 0.82); } g.stroke();
+        for (let i = 0; i < 24; i++) { const an = i / 24 * Math.PI * 2; g.beginPath(); g.moveTo(cx + Math.cos(an) * R0 * 0.86, cy + Math.sin(an) * R0 * 0.86); g.lineTo(cx + Math.cos(an + (i % 3 - 1) * 0.04) * R0 * 0.96, cy + Math.sin(an + (i % 3 - 1) * 0.04) * R0 * 0.96); g.stroke(); }
+      }
       g.globalCompositeOperation = 'destination-out';
       for (const k of t.pockets) { g.beginPath(); g.arc(X(k.x), Y(k.y), k.r * 0.96 * px, 0, 7); g.fill(); }
     });
@@ -3122,7 +3183,8 @@ const Render = (() => {
       const w = 512, h = 256; g.scale(k, k);
       if (ball.id === 0) return skin('cueball').draw(g, w, h);
       const set = skin('balls'), color = ballColor(ball, mode), white = set.pool[0];
-      if (mode === 'snooker') { g.fillStyle = color; g.fillRect(0, 0, w, h); return; }
+      const runes = () => { if (!set.runes) return; g.fillStyle = set.runes; for (const y of [34, 216]) { g.fillRect(0, y, w, 4); for (let x = 16; x < w; x += 42) g.fillRect(x, y - 8, 7, 20); } };
+      if (mode === 'snooker') { g.fillStyle = color; g.fillRect(0, 0, w, h); runes(); return; }
       const n = ball.num;
       g.fillStyle = n > 8 ? white : color; g.fillRect(0, 0, w, h);
       if (n > 8) { g.fillStyle = color; g.fillRect(0, 62, w, 132); }
@@ -3132,6 +3194,7 @@ const Render = (() => {
         g.fillText(String(n), x, 131);
         if (n === 6 || n === 9) g.fillRect(x - 17, 156, 34, 5);
       }
+      runes();
     });
   }
   function ballMaterial(ball) {
@@ -3212,6 +3275,7 @@ const Render = (() => {
   }
   function spawnEffect(parent, origin, s) {
     if (!s || s.kind === 'none') return [];
+    if (s.kind === 'soulfire') return [0, 1, 2].map(i => burst(parent, origin, s, { n: 40, speed: 0.13, size: 0.085 - i * 0.018, life: 1.1, up: 0.28 + i * 0.12, gravity: -0.35, delay: i * 0.12 }));
     if (s.kind === 'spark') return [burst(parent, origin, s, { n: 46, speed: 0.55, size: 0.028, life: 0.7, up: 0.35, gravity: 2.4 })];
     if (s.kind === 'star') return [burst(parent, origin, s, { n: 22, speed: 0.28, size: 0.075, life: 1.1, up: 0.35, gravity: 0.5 })];
     return [0, 1, 2].map(i => burst(parent, { x: origin.x * 0.9, y: 0.22 + i * 0.07, z: origin.z * 0.9 }, s, { n: 60, speed: 0.6, size: 0.04, life: 1, up: 0, gravity: 0.7, delay: i * 0.28, color: s.colors[Math.floor(Math.random() * s.colors.length)] }));
@@ -3467,6 +3531,7 @@ const Shop = (() => {
     const eq = Skins.load().equipped;
     const ballTex = (color, n) => K.canvasTex(512, 256, (c, w, h) => {
       c.fillStyle = n > 8 ? '#f5f1e6' : color; c.fillRect(0, 0, w, h); if (n > 8) { c.fillStyle = color; c.fillRect(0, 62, w, 132); }
+      const rc = Skins.get(cat, id).runes; if (rc) { c.fillStyle = rc; for (const y of [34, 216]) { c.fillRect(0, y, w, 4); for (let x = 16; x < w; x += 42) c.fillRect(x, y - 8, 7, 20); } }
       if (n) for (const x of [128, 384]) { c.fillStyle = '#f5f1e6'; c.beginPath(); c.arc(x, 128, 44, 0, 7); c.fill(); c.fillStyle = '#111'; c.font = 'bold 54px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), x, 131); }
     });
     view.scene.background = new THREE.Color(cat === 'room' ? s.sky : '#161b23');
