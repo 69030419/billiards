@@ -3937,7 +3937,12 @@ const App = (() => {
   }
   // ---------- สกินและเหรียญ ----------
   const myLook = () => { const e = Skins.load().equipped; shownLook = JSON.stringify(e); Render.setTableLook(Object.assign({ balls: e.balls }, Skins.tableLook(e))); Render.setHand(Skins.playerLook(e)); };
-  const handOf = p => { if (net && looks) Render.setHand(looks[p]); };
+  // ไม้คิว/เอฟเฟกต์ของคนที่ถึงตา: ออนไลน์ใช้ของแต่ละคน บอทใช้ของมาตรฐาน (เสียงไม้ก็ตามนี้ด้วย)
+  const handOf = p => {
+    if (net) { if (looks) Render.setHand(looks[p]); return; }
+    const mine = Skins.playerLook(Skins.load().equipped);
+    Render.setHand(isBot(p) ? Object.assign(Skins.playerLook(null), { cueball: mine.cueball }) : mine);
+  };
   const updateCoins = () => { $('menuCoins').textContent = `🪙 ${Skins.load().coins}`; };
   function claimReward() {
     if (!game || game.practice || game.winner === null) return;
