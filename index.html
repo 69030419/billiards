@@ -355,6 +355,7 @@ CONFIG.rarity = {
   rare:      { th: 'หายาก',  en: 'Rare',      color: '#3f9bff', price: 300 },
   epic:      { th: 'มหากาพย์', en: 'Epic',     color: '#b466ff', price: 800 },
   legendary: { th: 'ตำนาน',  en: 'Legendary', color: '#ffb224', price: 2000 },
+  mythic:    { th: 'เทพเจ้า', en: 'Mythic',   color: '#ff3b3b', price: 5000 },
 };
 CONFIG.coins = { win: 100, lose: 40, mult: { easy: 0.5, medium: 1, hard: 1.5, online: 1 }, breakBonus: 50, breakAt: 30, cleanBonus: 50, firstWin: 100, minSeconds: 60 };
 CONFIG.skinCats = [
@@ -414,7 +415,7 @@ CONFIG.skins = (() => {
     S('gold', 'cue', 'ทองคำ', 'Gold', 'legendary', { wrap: '#3a2606', metal: 0.9, draw: (g, w, h) => {
       const gr = g.createLinearGradient(0, 0, w, 0); ['#a9761a', '#ffe9a0', '#d9a62e', '#fff3c0', '#a9761a'].forEach((c, i) => gr.addColorStop(i / 4, c)); fill(g, w, h, gr);
       g.fillStyle = '#7a520c'; for (let y = h * 0.62; y < h; y += 22) g.fillRect(0, y, w, 5); } }),
-    S('emerald-warden', 'cue', 'ผู้พิทักษ์มรกต', 'Emerald Warden', 'legendary', { model: 'emerald-warden', wrap: '#10251c' }),
+    S('emerald-warden', 'cue', 'ผู้พิทักษ์มรกต', 'Emerald Warden', 'mythic', { model: 'emerald-warden', wrap: '#10251c' }),
 
     S('green', 'cloth', 'เขียว', 'Green', 'common', { color: null }),   // null = สีมาตรฐานของโต๊ะ
     S('blue', 'cloth', 'น้ำเงิน', 'Blue', 'common', { color: '#1d5fae', cushion: '#1a5399' }),
